@@ -38,8 +38,13 @@ export class LanRepository {
     catch (error) { this.db.exec('ROLLBACK'); throw error }
   }
   peers(): Peer[] { return this.db.prepare('SELECT value FROM peers').all().map(row => JSON.parse(String(row.value)) as Peer) }
+  activePeer(id: string): Peer | undefined {
+    const row = this.db.prepare('SELECT value FROM peers WHERE id=?').get(id)
+    const peer = row && JSON.parse(String(row.value)) as Peer
+    return peer && !peer.revoked ? peer : undefined
+  }
   peer(id: string): Peer {
-    const peer = this.peers().find(item => item.deviceId === id && !item.revoked)
+    const peer = this.activePeer(id)
     if (!peer) throw new LanError(403, '设备未配对或配对已撤销')
     return peer
   }
@@ -56,6 +61,13 @@ export class LanRepository {
     const saved = peer.dedicated === undefined && existing?.dedicated !== undefined ? { ...peer, dedicated: existing.dedicated } : peer
     this.db.prepare('INSERT INTO peers VALUES(?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').run(peer.deviceId, JSON.stringify(saved))
   }
+  /** Only used by the authenticated SSH deployment path, never by public pairing/RPC. */
+  registerDeploymentPeer(peer: Peer) {
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM peers WHERE id=?').run(peer.deviceId)
+      this.savePeer(peer)
+    })
+  }
   revoke(id: string) {
     if (id === this.device.deviceId) throw new LanError(400, '不能撤销本机设备')
     const peer = this.peer(id)
@@ -63,6 +75,23 @@ export class LanRepository {
       this.savePeer({ ...peer, revoked: true, key: '' })
       this.db.prepare('DELETE FROM members WHERE device_id=?').run(id)
       this.db.prepare('DELETE FROM catalog WHERE peer_id=?').run(id)
+    })
+  }
+  removeCloudPeers(ids: string[]) {
+    this.transaction(() => {
+      const peers = new Map(this.peers().map(peer => [peer.deviceId, peer]))
+      const removePeer = this.db.prepare('DELETE FROM peers WHERE id=?')
+      const removeCatalog = this.db.prepare('DELETE FROM catalog WHERE peer_id=?')
+      const removeMembership = this.db.prepare('DELETE FROM members WHERE device_id=?')
+      for (const id of ids) {
+        const peer = peers.get(id)
+        if (id === this.device.deviceId || (peer && !(peer.dedicated ?? peer.allowRemote))) {
+          throw new LanError(400, '只能移除本机登记的云主机')
+        }
+        removeCatalog.run(id)
+        removeMembership.run(id)
+        removePeer.run(id)
+      }
     })
   }
   ownSpaces(actor: string): Space[] {

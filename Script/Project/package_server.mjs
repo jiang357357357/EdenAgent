@@ -28,6 +28,8 @@ const searchWorker = path.join(buildDirectory, 'workspace-search-worker.mjs')
 await stat(searchWorker)
 const sharedHost = path.join(buildDirectory, 'shared-workspace-host.mjs')
 await stat(sharedHost)
+const sharedService = path.join(buildDirectory, 'shared-workspace-service.mjs')
+await stat(sharedService)
 const sharedHostInstaller = path.join(buildDirectory, 'shared-workspace-install.mjs')
 await stat(sharedHostInstaller)
 const tuiEntry = path.join(buildDirectory, 'tui.mjs')
@@ -58,6 +60,7 @@ try {
   await cp(searchWorker, path.join(staging, 'server/workspace-search-worker.mjs'))
   await cp(`${searchWorker}.map`, path.join(staging, 'server/workspace-search-worker.mjs.map'))
   await cp(sharedHost, path.join(staging, 'server/shared-workspace-host.mjs'))
+  await cp(sharedService, path.join(staging, 'server/shared-workspace-service.mjs'))
   await cp(sharedHostInstaller, path.join(staging, 'server/shared-workspace-install.mjs'))
   const desktopControl = await packageDesktopControl(root, path.join(staging, 'server'), buildDirectory, platform)
   await cp(tuiEntry, path.join(staging, 'server/tui.mjs'))
@@ -97,6 +100,7 @@ try {
     connectorSdk: 'server/connector-sdk.mjs', connectorSdkSha256: sha256(await readFile(connectorSdk)),
     searchWorker: 'server/workspace-search-worker.mjs', searchWorkerSha256: sha256(await readFile(searchWorker)),
     sharedHost: 'server/shared-workspace-host.mjs', sharedHostSha256: sha256(await readFile(sharedHost)),
+    sharedService: 'server/shared-workspace-service.mjs', sharedServiceSha256: sha256(await readFile(sharedService)),
     sharedHostInstaller: 'server/shared-workspace-install.mjs', sharedHostInstallerSha256: sha256(await readFile(sharedHostInstaller)),
     tuiEntry: 'server/tui.mjs', tuiEntrySha256: sha256(await readFile(tuiEntry)), tuiCommand: 'bin/eden',
     packages: packages.map(({ source, ...dependency }) => ({ ...dependency, relative: dependency.relative.split(path.sep).join('/') })), connectors, desktopControl,

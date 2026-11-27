@@ -8,6 +8,15 @@ import { attachmentRefsSchema } from './attachments.ts'
 export const protocolVersion = 2
 export const websocketProtocol = 'eden-agent-rpc-v2'
 export const tokenProtocolPrefix = 'eden-agent-token.'
+const rpcRecoveryMethods = new Set([
+  'turn.cancel', 'voice.tts.cancel', 'voice.call.close', 'subagent.cancel', 'agent.interrupt', 'plugin.ui.cancel',
+  'permission.resolve', 'question.resolve', 'question.reject', 'media.resolve', 'sharedWorkspace.cancelDeployment',
+])
+
+export function isRpcRecoveryMethod(method: string): boolean {
+  return rpcRecoveryMethods.has(method)
+}
+
 export const rpcRequestSchema = z.object({
   jsonrpc: z.literal('2.0'), id: z.union([z.string(), z.number().int(), z.null()]).optional(),
   method: z.string().min(1), params: jsonValue.optional().default({}),

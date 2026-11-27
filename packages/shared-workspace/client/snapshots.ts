@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, readFile, writeFile, mkdir, readdir, link, unlink, rename } from 'node:fs/promises'
 import path from 'node:path'
-import { MAX_FILE_BYTES } from './contracts.ts'
+import { SHARED_WORKSPACE_BACKUP_DIRECTORY } from '../backup-directory.ts'
+import { MAX_FILE_BYTES, MAX_FILE_MIB } from './contracts.ts'
 import { excluded, safeFile, safeRelative, verifyRoot } from './paths.ts'
 
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
@@ -12,7 +13,7 @@ export async function readSnapshot(root: string, relative: string): Promise<Snap
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error }
   try {
     const before = await lstat(filename)
-    if (!before.isFile() || before.isSymbolicLink() || before.size > MAX_FILE_BYTES) throw new Error(`文件不可同步或超过 16 MiB：${relative}`)
+    if (!before.isFile() || before.isSymbolicLink() || before.size > MAX_FILE_BYTES) throw new Error(`文件不可同步或超过 ${MAX_FILE_MIB} MiB：${relative}`)
     const bytes = await readFile(filename), after = await lstat(filename)
     if (bytes.length > MAX_FILE_BYTES || !after.isFile() || after.isSymbolicLink() || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs) throw new Error(`文件仍在修改中，稍后重试：${relative}`)
     return { path: relative, sha256: sha256(bytes), size: bytes.length, bytes }
@@ -45,7 +46,7 @@ export class SnapshotStore {
   readonly root: string
   constructor(dataRoot: string) { this.root = path.join(dataRoot, 'content') }
   async save(bytes: Uint8Array): Promise<string> {
-    if (bytes.length > MAX_FILE_BYTES) throw new Error('文件超过 16 MiB')
+    if (bytes.length > MAX_FILE_BYTES) throw new Error(`文件超过 ${MAX_FILE_MIB} MiB`)
     const hash = sha256(bytes)
     await mkdir(this.root, { recursive: true, mode: 0o700 })
     const destination = path.join(this.root, hash), temporary = destination + '.' + randomUUID()
@@ -77,7 +78,7 @@ export async function applySnapshot(root: string, relative: string, expected: st
   if (bytes) await writeFile(temporary, bytes, { mode: 0o600, flag: 'wx' })
   try {
     if (existing) {
-      const backupRoot = path.join(root, '.eden-shared-backups')
+      const backupRoot = path.join(root, SHARED_WORKSPACE_BACKUP_DIRECTORY)
       await mkdir(backupRoot, { recursive: false, mode: 0o700 }).catch(error => { if (error.code !== 'EEXIST') throw error })
       if ((await lstat(backupRoot)).isSymbolicLink()) throw new Error('备份目录不能为链接')
       backup = path.join(backupRoot, randomUUID())
@@ -92,7 +93,7 @@ export async function applySnapshot(root: string, relative: string, expected: st
   } catch (error) {
     if (backup) {
       try { await link(backup, filename) }
-      catch (restore) { if ((restore as NodeJS.ErrnoException).code !== 'EEXIST') throw new AggregateError([error, restore], '更新失败，本地内容保留在 .eden-shared-backups') }
+      catch (restore) { if ((restore as NodeJS.ErrnoException).code !== 'EEXIST') throw new AggregateError([error, restore], `更新失败，本地内容保留在 ${SHARED_WORKSPACE_BACKUP_DIRECTORY}`) }
     }
     throw error
   } finally {

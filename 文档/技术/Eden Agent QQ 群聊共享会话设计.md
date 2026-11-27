@@ -224,9 +224,9 @@ Agent 生成的 assistant 回答已经在共享检查点里。Core 随后投影�
 
 ## 10. 协议、切换与旧数据
 
-共享入口使用 qq-group-turn.v5，内层为 qq-group-shared.v1；availability 声明 qq_shared_history_protocol。旧 v1–v4 和 qq-group-context.v1／v2 继续解释为原成员会话路径。新版 Core 每次入口检查能力，不只在开群时检查。协议字段由 packages/api 校验。
+共享入口使用 `qq-group-turn.v5`，内层为 `qq-group-shared.v1`，availability 声明 `qq_shared_history_protocol`。2026-11-25 移除群提交 v1–v4 及其公共参考。Core 开启群模式及提交群输入前核对共享历史能力，Agent 在协议入口拒绝旧请求。协议字段由 `packages/api` 校验。
 
-一个群在同一时间只能选择一种活动 Agent 历史模式。已经转为共享会话的群收到旧协议时应明确报版本不匹配，不能悄悄再建立成员分支。升级后的在线旧群也要在入口协商，不能只在第一次开启模式时检查一次。
+共享会话是唯一运行入口。旧成员记录供历史查看，旧会话无法执行或重提；用户可在群里重新发起，新入口按 Core 已保存的公开消息推进共享游标。
 
 切换步骤：
 

@@ -22,6 +22,14 @@ import { memoRoleDeliverySchema } from './schema/memo-role-delivery.ts'
 import { qqSharedSchema } from './schema/qq-shared.ts'
 import { extensionStateSchema } from './schema/extension-state.ts'
 import { connectorSharingSchema } from './schema/connector-sharing.ts'
+import { questionToolSchema } from './schema/question-tool.ts'
+import { douyinChannelSchema } from './schema/douyin-channel.ts'
+import { douyinToolUploadsSchema } from './schema/douyin-tool-uploads.ts'
+import { douyinVideoAnalysisSchema } from './schema/douyin-video-analysis.ts'
+import { directorMessageIndexSchema } from './schema/director-message-index.ts'
+import { streamRetentionSchema } from './schema/stream-retention.ts'
+import { eventContentSchema } from './schema/event-content.ts'
+import { checkpointEntriesSchema } from './schema/checkpoint-entries.ts'
 
 export const migrations: readonly string[] = [
   sessionSchema[1],
@@ -169,6 +177,14 @@ export const migrations: readonly string[] = [
   qqSharedSchema,
   extensionStateSchema,
   connectorSharingSchema,
+  questionToolSchema,
+  douyinChannelSchema,
+  douyinToolUploadsSchema,
+  douyinVideoAnalysisSchema,
+  directorMessageIndexSchema,
+  streamRetentionSchema,
+  eventContentSchema,
+  checkpointEntriesSchema,
 ]
 
 export const databaseSchemaVersion = migrations.length

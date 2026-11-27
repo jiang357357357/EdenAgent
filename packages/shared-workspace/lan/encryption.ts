@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import { maximumEnvelopeBytes } from './limits.ts'
 import { binary, record, text } from './validation.ts'
 
 export function derive(secret: Uint8Array, context: string, salt: Uint8Array = new Uint8Array()): Buffer {
@@ -13,5 +14,5 @@ export function seal(value: unknown, secret: Uint8Array, context: string): unkno
 export function open(value: unknown, secret: Uint8Array, context: string): unknown {
   const box = record(value), decipher = createDecipheriv('aes-256-gcm', derive(secret, context), binary(box.iv, 12))
   decipher.setAAD(Buffer.from(context)); decipher.setAuthTag(binary(box.tag, 16))
-  return JSON.parse(Buffer.concat([decipher.update(binary(text(box.data, 32 * 1024 * 1024))), decipher.final()]).toString('utf8'))
+  return JSON.parse(Buffer.concat([decipher.update(binary(text(box.data, maximumEnvelopeBytes))), decipher.final()]).toString('utf8'))
 }

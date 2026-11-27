@@ -6,9 +6,16 @@ import { LanRepository } from './repository.ts'
 import { LanLibraryService } from './library-service.ts'
 import { binary, integer, record, text, uuid } from './validation.ts'
 import { open, seal } from './encryption.ts'
+import { fileTransferTimeoutMs, rpcTimeoutMs } from './limits.ts'
 import { post } from './wire.ts'
 import { digest } from './identity.ts'
 import { sourceStatus } from './source-status.ts'
+
+const clockSkewMs = 60_000
+
+function requestTimeoutMs(path: string): number {
+  return /^spaces\/[^/]+\/blobs\/[a-f0-9]{64}$/.test(path) ? fileTransferTimeoutMs : rpcTimeoutMs
+}
 
 export class LanTransport implements Remote {
   readonly failures = new Map<string, string>()
@@ -58,11 +65,20 @@ export class LanTransport implements Remote {
       && (!this.posture || peer.dedicated === undefined || this.matchesPosture(peer))).map(peer => this.probeHost(peer)))
     return { hosts: [...hosts, ...others.filter((host): host is SharedHost => host !== null)] }
   }
+  removeHosts(ids: string[]) {
+    this.repository.removeCloudPeers(ids)
+    for (const id of ids) {
+      this.hostCache.delete(id)
+      this.failures.delete(id)
+    }
+  }
   private async probeHost(peer: Peer): Promise<SharedHost | null> {
       try {
         const info = record(await this.hostRequest(peer.deviceId, 'GET', 'capabilities'))
         if (info.protocolVersion !== 2) throw new LanError(400, '共享主机协议不兼容')
-        if (peer.dedicated !== (info.dedicated === true)) this.repository.savePeer({ ...peer, dedicated: info.dedicated === true })
+        const current = this.repository.peer(peer.deviceId)
+        if (current.key !== peer.key) return null
+        if (current.dedicated !== (info.dedicated === true)) this.repository.savePeer({ ...current, dedicated: info.dedicated === true })
         if (this.posture && (info.dedicated === true) !== (this.posture === 'cloud')) return null
         const host: SharedHost = { deviceId: peer.deviceId, name: peer.name, addresses: this.addresses(peer), local: false, reachable: true,
           canPublish: info.canPublish === true, canManage: info.canManage === true, dedicated: info.dedicated === true, error: null }
@@ -70,14 +86,22 @@ export class LanTransport implements Remote {
         host.directoryCreate = info.directoryCreate === true
         this.hostCache.set(peer.deviceId, host); return host
       } catch (error) {
-        if (!this.matchesPosture(peer)) return null
-        const previous = this.hostCache.get(peer.deviceId)
-        return { deviceId: peer.deviceId, name: peer.name, addresses: this.addresses(peer), local: false,
-          canPublish: previous?.canPublish ?? false, canManage: previous?.canManage ?? false, dedicated: previous?.dedicated ?? peer.dedicated ?? false,
-          directorySources: previous?.directorySources ?? false, directoryCreate: previous?.directoryCreate ?? false, reachable: false, error: error instanceof Error ? error.message.slice(0, 200) : '主机暂时不可达' }
+        return this.offlineHost(peer, error)
       }
   }
-  private matchesPosture(peer: Peer): boolean { return !this.posture || (peer.dedicated === true) === (this.posture === 'cloud') }
+  private offlineHost(peer: Peer, error: unknown): SharedHost | null {
+    if (this.signal().aborted || this.repository.activePeer(peer.deviceId)?.key !== peer.key) return null
+    if (!this.matchesPosture(peer)) return null
+    const previous = this.hostCache.get(peer.deviceId)
+    return { deviceId: peer.deviceId, name: peer.name, addresses: this.addresses(peer), local: false,
+      canPublish: previous?.canPublish ?? false, canManage: previous?.canManage ?? false, dedicated: previous?.dedicated ?? this.cloudTarget(peer),
+      directorySources: previous?.directorySources ?? false, directoryCreate: previous?.directoryCreate ?? false,
+      reachable: false, error: error instanceof Error ? error.message.slice(0, 200) : '主机暂时不可达' }
+  }
+  // Explicit cloud pairing is persisted before capability probing. Keep that target visible
+  // while offline without claiming that its server type or administrator rights were verified.
+  private cloudTarget(peer: Peer): boolean { return peer.dedicated ?? peer.allowRemote === true }
+  private matchesPosture(peer: Peer): boolean { return !this.posture || this.cloudTarget(peer) === (this.posture === 'cloud') }
   private assertHostPosture(id: string): void {
     if (!this.posture) return
     const matches = id === this.repository.device.deviceId ? this.posture === 'lan' : this.matchesPosture(this.repository.peer(id))
@@ -92,18 +116,20 @@ export class LanTransport implements Remote {
     if (bytes.length > MAX_FILE_BYTES || digest(bytes) !== sha) throw new LanError(400, '远端内容校验失败')
     return bytes
   }
-  async receive(value: unknown): Promise<unknown> {
+  async receive(value: unknown, receivedAt = Date.now()): Promise<unknown> {
     this.library.assertActive()
     const data = record(value), peer = this.repository.peer(uuid(data.deviceId)), requestId = uuid(data.requestId), timestamp = integer(data.timestamp)
-    if (Math.abs(Date.now() - timestamp) > 60_000) throw new LanError(403, '请求时间失效，请检查设备时钟')
+    if (Math.abs(receivedAt - timestamp) > clockSkewMs) throw new LanError(403, '请求时间失效，请检查设备时钟')
     const context = this.context(peer.deviceId, this.repository.device.deviceId, requestId, timestamp)
     const request = record(open(data.box, binary(peer.key, 32), `${context}:request`))
     const method = text(request.method, 10), path = text(request.path, 2000)
     if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method)) throw new LanError(400, '无效共享请求方法')
-    for (const [id, expires] of this.replay) if (expires < Date.now()) this.replay.delete(id)
+    const now = Date.now(), timeoutMs = requestTimeoutMs(path)
+    if (now - receivedAt > timeoutMs) throw new LanError(408, '共享请求超时')
+    for (const [id, expires] of this.replay) if (expires < now) this.replay.delete(id)
     const replayKey = `${peer.deviceId}:${requestId}`
     if (this.replay.has(replayKey) || this.replay.size >= 10_000) throw new LanError(403, '重复或过量共享请求')
-    this.replay.set(replayKey, Date.now() + 120_000)
+    this.replay.set(replayKey, Math.max(now + 120_000, timestamp + clockSkewMs + timeoutMs))
     let result: LibraryResponse
     try { result = await this.library.request(peer.deviceId, { method, path, ...(request.body === undefined ? {} : { body: request.body }) }) }
     catch (error) {
@@ -119,7 +145,8 @@ export class LanTransport implements Remote {
     let error: unknown = new LanError(503, '发布设备离线，保留本地副本和待同步修改')
     for (const address of this.addresses(peer)) {
       try {
-        const response = record(open(await post(address, '/eden-lan/v2/rpc', envelope, this.signal(), peer.allowRemote === true), binary(peer.key, 32), `${context}:response`))
+        const result = await post(address, '/eden-lan/v2/rpc', envelope, this.signal(), peer.allowRemote === true, requestTimeoutMs(request.path))
+        const response = record(open(result, binary(peer.key, 32), `${context}:response`))
         this.library.assertActive(); this.repository.peer(peer.deviceId)
         return { status: integer(response.status, 599), body: response.body }
       } catch (failure) { error = failure; if (this.signal().aborted || failure instanceof LanError && failure.status === 403) throw failure }

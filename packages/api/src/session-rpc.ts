@@ -6,6 +6,7 @@ import { sessionPurposeSchema, sessionSourceChannelSchema } from './session-clas
 import { sessionCreateSchema, sessionListSchema, sessionIdSchema, sessionTitleSchema, sessionParticipantsSchema } from './rpc.ts'
 import { eventListSchema, messageListSchema } from './rpc.ts'
 import { replyTimerSnapshotSchema } from './session-timing.ts'
+import { directorRunSchema } from './director.ts'
 
 export const sessionSummarySchema = z.object({
   id: z.string().uuid(), title: z.string(), titleSource: z.string(),
@@ -23,6 +24,9 @@ export const sessionEventSchema = z.object({
   seq: z.string().regex(/^[1-9]\d*$/), eventType: z.string(), payload: jsonValue, createdAt: z.number().int(),
 })
 export type SessionEvent = z.infer<typeof sessionEventSchema>
+export const streamCompactionCapability = 'session-stream-compaction'
+export const streamCompactedEvent = 'stream.compacted'
+export const streamCompactedPayloadSchema = z.object({ firstSeq: sessionEventSchema.shape.seq }).strict()
 const eventPageSchema = z.object({ items: z.array(sessionEventSchema), hasMore: z.boolean(), nextCursor: z.string().nullable() })
 export const sessionRpcMethods = {
   ...inputRecoveryMethods,
@@ -36,7 +40,7 @@ export const sessionRpcMethods = {
   'session.set_pinned': { params: sessionIdSchema.extend({ pinned: z.boolean() }), result: sessionSummarySchema },
   'session.set_participants': { params: sessionParticipantsSchema, result: sessionSummarySchema },
   'event.list': { params: eventListSchema, result: eventPageSchema },
-  'message.list': { params: messageListSchema, result: eventPageSchema },
+  'message.list': { params: messageListSchema, result: eventPageSchema.extend({ directorRuns: z.array(directorRunSchema).optional() }) },
   'message.delete': {
     params: z.object({ sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), scope: z.enum(['message', 'reply']).optional() }).strict(),
     result: z.object({ sessionId: z.string().uuid(), messageId: z.string(), deleted: z.literal(true), messageIds: z.array(z.string()).optional() }),

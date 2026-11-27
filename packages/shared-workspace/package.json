@@ -2,5 +2,8 @@
   "name": "@eden/shared-workspace",
   "private": true,
   "type": "module",
-  "exports": { ".": "./index.ts" }
+  "exports": {
+    ".": "./index.ts",
+    "./backup-directory": "./backup-directory.ts"
+  }
 }

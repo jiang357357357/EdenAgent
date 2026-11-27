@@ -8,7 +8,9 @@ import net from 'node:net'
 import tls from 'node:tls'
 
 /** The host owns the destination. TLS still verifies the declared origin over the Unix bridge. */
-export function bridgeHttp(url: URL, method: 'GET' | 'POST', headers: Record<string, string>, signal: AbortSignal, body?: string): Promise<IncomingMessage> {
+export function bridgeHttp(url: URL, method: 'GET' | 'POST', headers: Record<string, string>, signal: AbortSignal,
+  body?: string | Uint8Array, headersTimeoutMs = 15000): Promise<IncomingMessage> {
+  if (!Number.isSafeInteger(headersTimeoutMs) || headersTimeoutMs < 1 || headersTimeoutMs > 180000) throw new Error('Invalid connector HTTP headers timeout')
   const socketPath = process.env.EDEN_CONNECTOR_NETWORK_SOCKET
   if (!socketPath || !['http:', 'https:'].includes(url.protocol)) throw new Error('Approved HTTP bridge is unavailable')
   const secure = url.protocol === 'https:', agent = secure ? new https.Agent() : new http.Agent()
@@ -17,13 +19,13 @@ export function bridgeHttp(url: URL, method: 'GET' | 'POST', headers: Record<str
     : net.connect(socketPath)
   return new Promise((resolve, reject) => {
     const request = (secure ? https : http).request(url, { method, headers, signal, agent })
-    const timer = setTimeout(() => request.destroy(new Error('Connector HTTP headers timed out')), 15000)
+    const timer = setTimeout(() => request.destroy(new Error('Connector HTTP headers timed out')), headersTimeoutMs)
     request.once('error', error => { clearTimeout(timer); agent.destroy(); reject(error) })
     request.once('response', response => {
       clearTimeout(timer)
       response.once('close', () => agent.destroy())
       if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
-        response.destroy(); reject(new Error('Connector HTTP endpoint rejected request')); return
+        response.destroy(); reject(Object.assign(new Error('Connector HTTP endpoint rejected request'), { code: 'CONNECTOR_HTTP_REJECTED', statusCode: response.statusCode })); return
       }
       resolve(response)
     })

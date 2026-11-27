@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createSharedLanRuntime } from '../index.ts'
+import { LanError } from '../lan/contracts.ts'
+import type { LanTransport } from '../lan/transport.ts'
 
 test('authenticated cloud host classification survives re-pairing, client restart and host offline', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'eden-host-modes-'))
@@ -34,4 +36,31 @@ test('LAN pairing accepts a bare private IP and port and rejects a public addres
     const peer = (await client.hosts()).hosts.find(value => value.deviceId === host.network().deviceId)
     assert.equal(peer?.reachable, true); assert.equal(peer?.dedicated, false)
   } finally { await client.close(); await host.close(); rmSync(root, { recursive: true, force: true }) }
+})
+
+test('a saved cloud pairing remains visible across failed capability probing and client restart, then recovers administrator rights', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'eden-cloud-pending-'))
+  const options = { active: () => true, canPublish: () => true, discovery: false, host: '127.0.0.1' }
+  const clientOptions = { ...options, dataRoot: path.join(root, 'client'), connectionPosture: 'cloud' as const }
+  let client = await createSharedLanRuntime(clientOptions)
+  const cloud = await createSharedLanRuntime({ ...options, dataRoot: path.join(root, 'cloud'), dedicated: true,
+    administrators: [client.deploymentIdentity()] })
+  const transport = cloud.remote as LanTransport, receive = transport.receive.bind(transport)
+  let unavailable = true
+  transport.receive = value => unavailable ? Promise.reject(new LanError(503, 'fixture capability unavailable')) : receive(value)
+  try {
+    const paired = await client.connectHost(cloud.invite().code, `http://127.0.0.1:${cloud.network().port}`)
+    let host = (await client.hosts()).hosts.find(value => value.deviceId === paired.deviceId)
+    assert.equal(host?.reachable, false)
+    assert.equal(host?.dedicated, true)
+    assert.equal(host?.canManage, false, 'Unconfirmed connections cannot claim administrator rights')
+    assert.equal(client.network().peers.find(value => value.deviceId === paired.deviceId)?.paired, true)
+    await client.close(); client = await createSharedLanRuntime(clientOptions)
+    host = (await client.hosts()).hosts.find(value => value.deviceId === paired.deviceId)
+    assert.equal(host?.reachable, false, 'The account SQLite pairing survives client restart')
+    unavailable = false
+    host = (await client.hosts()).hosts.find(value => value.deviceId === paired.deviceId)
+    assert.equal(host?.reachable, true)
+    assert.equal(host?.canManage, true, 'An invited device already pinned as administrator retains that role')
+  } finally { await client.close(); await cloud.close(); rmSync(root, { recursive: true, force: true }) }
 })

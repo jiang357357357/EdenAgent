@@ -1,7 +1,8 @@
 import path from 'node:path'
 import { lstat, realpath, mkdir } from 'node:fs/promises'
+import { SHARED_WORKSPACE_BACKUP_DIRECTORY } from '../backup-directory.ts'
 
-const excludedDirectories = new Set(['.git', '.venv', 'node_modules', '__pycache__', '.run', '.release', '.data', '.eden-shared-backups'])
+const excludedDirectories = new Set(['.git', '.venv', 'node_modules', '__pycache__', '.run', '.release', '.data', SHARED_WORKSPACE_BACKUP_DIRECTORY])
 const credentials = new Set(['capability.token', 'server-capability.token', 'pairing-token', 'id_rsa', 'id_ed25519'])
 export function safeRelative(value: string): string {
   if (!value || Buffer.byteLength(value) > 1024 || value !== value.normalize('NFC') || value.includes('\\') || /[\x00-\x1f\x7f<>:"|?*]/.test(value)) throw new Error('无效共享文件路径')

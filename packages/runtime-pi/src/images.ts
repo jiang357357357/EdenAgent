@@ -5,7 +5,7 @@ const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 
 /** Copy and validate before pi can persist or transmit caller-owned input. */
 export function runtimeImages(images: readonly RuntimeImage[] = []): RuntimeImage[] {
-  if (images.length > 8) throw new Error('At most eight images may be submitted per input')
+  if (images.length > 20) throw new Error('At most twenty images may be submitted per input')
   let total = 0
   return images.map(image => {
     if (image.type !== 'image' || !supported.has(image.mimeType)) throw new Error('Unsupported runtime image type')

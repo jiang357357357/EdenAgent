@@ -33,6 +33,7 @@ packages/{api,runtime-pi,store,permissions,plugin-sdk,plugin-host,execution,inte
 - 每个状态域只有明确所有者；禁止逐渐扩张为所有服务共享的 AppState。
 - 禁止通过 `utils.ts`、`common.ts`、`manager.ts` 或编号分片转移杂项。辅助函数按用途命名。
 - 运行边界输入由 schema 校验，内部接口静态类型化。异常必须说明处理方式，不能吞错继续外部副作用。
+- 回合的会话来源取自持久化会话分类。渠道数据与本轮交互分别存储，入队前按声明类型校验。渠道解析应显式匹配来源、场景和适用协议版本，未识别的数据不交给其他渠道解析器。旧数据兼容集中在回合上下文读取入口。
 
 ## 可执行规模门禁
 

@@ -54,7 +54,7 @@ export async function runConnector(definition: ConnectorDefinition, input: Reada
           catch (error) { clearTimeout(timer); confirmations.delete(id); reject(error) }
         })
       },
-      status(state) { write({ method: 'worker.status', params: { state } }) }
+      status(state, detail) { write({ method: 'worker.status', params: { state, ...(detail ? { detail: detail.slice(0, 1000) } : {}) } }) }
     })
     return { protocolVersion: 1, workerVersion: definition.version, capabilities: [...definition.events, ...definition.queries, ...definition.actions] }
   }

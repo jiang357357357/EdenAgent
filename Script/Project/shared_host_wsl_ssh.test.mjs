@@ -29,7 +29,7 @@ async function finished(jobs, id) {
   jobs.cancel(id); throw new Error('deployment did not finish')
 }
 
-test('blank Linux host over real SSH/SFTP: automatic Node/MonPM installation without global runtimes or download tools', {
+test('key-only Linux host over real SSH/SFTP: encrypted private key, automatic runtimes, admin replacement and data preservation', {
   skip: process.platform !== 'win32' || !nodePath, timeout: 240_000,
 }, async () => {
   const remoteRoot = `/tmp/eden-shared-host-${randomUUID()}`
@@ -41,22 +41,25 @@ test('blank Linux host over real SSH/SFTP: automatic Node/MonPM installation wit
   const servicePort = Number(portReply.stdout.trim())
   assert.ok(servicePort > 0 && servicePort < 65536)
   const publicAddress = `http://${address}:${servicePort}`
-  const fresh = await emptyHostFixture(distro, nodePath)
+  const fresh = await emptyHostFixture(distro, nodePath, { keyOnly: true })
   const admin = await createSharedLanRuntime({ dataRoot: path.join(local, 'admin'), active: () => true, canPublish: () => true, discovery: false, host: '127.0.0.1' })
   const receiver = await createSharedLanRuntime({ dataRoot: path.join(local, 'receiver'), active: () => true, canPublish: () => false, discovery: false, host: '127.0.0.1' })
+  const replacement = await createSharedLanRuntime({ dataRoot: path.join(local, 'replacement'), active: () => true, canPublish: () => true, discovery: false, host: '127.0.0.1' })
   const jobs = new HostDeploymentJobs({ active: () => true, canPublish: () => true, runtime: async () => admin, runtimeBundleRoot: () => bundleRoot })
   const clients = []
   try {
     assert.equal((await fresh.exec('/bin/sh', ['-c', 'command -v node; command -v monpm; command -v curl; :'])).stdout.trim(), '')
     const target = fresh.target
     const observed = await probeSshHost(target, new AbortController().signal)
-    const input = { ...target, ...observed, auth: { type: 'password', password: fresh.password }, directory, name: 'WSL isolated shared host',
+    const input = { ...target, ...observed, auth: { type: 'key', privateKey: fresh.privateKey, passphrase: fresh.passphrase }, directory, name: 'WSL isolated shared host',
       servicePort, publicAddress, installService: false }
     const deployed = await finished(jobs, jobs.start(input).id)
     assert.equal(deployed.state, 'succeeded', deployed.message)
     assert.equal(deployed.hostStarted, true); assert.equal(deployed.bootService, false)
     assert.equal(deployed.directory, directory)
     assert.ok(!JSON.stringify(deployed).includes(fresh.password))
+    assert.ok(!JSON.stringify(deployed).includes(fresh.privateKey))
+    assert.ok(!JSON.stringify(deployed).includes(fresh.passphrase))
     const config = await fresh.readJson(directory + '/shared-host.monpm.json')
     assert.ok(config.apps[0].command.startsWith(directory + '/runtime/'))
     assert.ok(config.apps[0].env.LD_LIBRARY_PATH.startsWith(directory + '/runtime/'))
@@ -87,16 +90,28 @@ test('blank Linux host over real SSH/SFTP: automatic Node/MonPM installation wit
     await targetClient.client.sync(); await source.client.sync()
     assert.equal(await readFile(path.join(source.root, 'proof.txt'), 'utf8'), 'persisted after SSH redeployment')
     assert.equal((await source.client.history(source.client.files()[0].fileId)).versions.length, 2)
+    const replacementJobs = new HostDeploymentJobs({ active: () => true, canPublish: () => true, runtime: async () => replacement, runtimeBundleRoot: () => bundleRoot })
+    const replaced = await finished(replacementJobs, replacementJobs.start(input).id)
+    assert.equal(replaced.state, 'succeeded', replaced.message)
+    assert.equal(replaced.deviceId, hostId)
+    const setup = await fresh.readJson(directory + '/data/host-setup.json')
+    assert.deepEqual(setup.administrators, [replacement.deploymentIdentity()])
+    assert.ok(!JSON.stringify(replaced).includes(setup.registration.key))
+    assert.equal((await replacement.hostRequest(hostId, 'GET', 'capabilities')).canManage, true)
+    assert.equal((await admin.hostRequest(hostId, 'GET', 'capabilities')).canManage, false)
+    assert.equal((await receiver.hostRequest(hostId, 'GET', 'spaces')).spaces[0].id, created.space.id)
+    await assert.rejects(fresh.readJson(directory + '/.deployment-backup/shared-host.monpm.json'))
     assert.ok(fresh.commands.includes('uname -sm'))
     assert.ok(fresh.commands.every(command => !command.includes(fresh.password)))
   } catch (error) {
     console.error(error.message)
+    console.error(fresh.commandFailures)
     try { console.error(await fresh.readText(directory + '/deployment.log')) } catch { /* No remote mutation before preflight. */ }
     throw error
   } finally {
     jobs.suspend()
     for (const client of clients) await client.close()
-    await receiver.close(); await admin.close()
+    await replacement.close(); await receiver.close(); await admin.close()
     try {
       const config = await fresh.readJson(directory + '/shared-host.monpm.json')
       const installedMonpm = path.posix.join(path.posix.dirname(config.apps[0].command), 'monpm')

@@ -8,8 +8,8 @@ import { LanHttpServer } from './wire.ts'
 import { LanTransport } from './transport.ts'
 import { LanPairing } from './pairing.ts'
 import { DirectorySources } from './directory-sources.ts'
-import { endpoint } from './validation.ts'
-import { LanError, type LanOptions, type LanRuntime, type NetworkStatus, type Peer } from './contracts.ts'
+import { binary, endpoint, hostEndpoint, publicKey, text, uuid } from './validation.ts'
+import { LanError, type HostAdministrator, type LanOptions, type LanRuntime, type NetworkStatus, type Peer } from './contracts.ts'
 
 export class SharedLanRuntime implements LanRuntime {
   private readonly repository: LanRepository
@@ -27,13 +27,21 @@ export class SharedLanRuntime implements LanRuntime {
     this.options = options
     const root = path.join(options.dataRoot, 'lan')
     this.repository = new LanRepository(root, identity(root, options.name), options.administrators)
+    if (options.administratorRegistration) {
+      const admin = options.administrators?.[0], registration = options.administratorRegistration
+      if (!options.dedicated || options.administrators?.length !== 1 || !admin) throw new Error('部署注册必须指定唯一云主机管理员')
+      binary(registration.key, 32)
+      this.repository.registerDeploymentPeer({ deviceId: uuid(admin.deviceId), publicKey: publicKey(admin.publicKey),
+        name: text(registration.name), key: registration.key, addresses: [], revoked: false, allowRemote: true })
+    }
     this.sources = options.dedicated ? new DirectorySources(path.resolve(options.dataRoot), this.repository, () => this.active(),
       request => library.request(this.repository.device.deviceId, request)) : undefined
     const library = new LanLibraryService(this.repository, new SnapshotStore(root), () => this.active(), () => options.canPublish(),
       { dedicated: options.dedicated === true, invite: () => this.pairing.invite(), ...(this.sources ? { sources: this.sources } : {}) })
     this.remote = new LanTransport(this.repository, library, peer => this.peerAddresses(peer), () => this.controller.signal, options.connectionPosture)
     this.pairing = new LanPairing(this.repository, () => this.addresses(), () => this.active() && !!this.server.port, !options.dedicated)
-    this.server = new LanHttpServer((route, body, source) => route.endsWith('/pair') ? this.pairing.accept(body, source) : this.remote.receive(body),
+    this.server = new LanHttpServer((route, body, source, receivedAt) => route.endsWith('/pair')
+      ? this.pairing.accept(body, source) : this.remote.receive(body, receivedAt),
       () => this.active(), options.host, options.port, { allowRemote: options.dedicated === true, ...(options.tls ? { tls: options.tls } : {}) })
   }
   private active() { return !this.closed && !this.controller.signal.aborted && this.options.active() }
@@ -81,15 +89,46 @@ export class SharedLanRuntime implements LanRuntime {
     if (this.options.connectionPosture) await this.hosts()
     return result
   }
-  async connectHost(code: string, address?: string) {
+  async connectHost(code: string, address?: string, expectedHostDeviceId?: string) {
     if (this.options.connectionPosture === 'lan') throw new LanError(409, '请先锁定云主机姿态再连接云主机')
-    const result = await this.pairing.join(code, address, this.server.port, this.controller.signal, true)
+    const result = await this.pairing.join(code, address, this.server.port, this.controller.signal, true, expectedHostDeviceId)
     if (this.options.connectionPosture) await this.hosts()
     return result
   }
+  async connectDeployedHost(host: { deviceId: string; publicKey: string; name: string }, key: string, address: string) {
+    if (this.options.connectionPosture === 'lan') throw new LanError(409, '请先锁定云主机姿态再连接云主机')
+    if (!this.active()) throw new LanError(503, '共享资料库账号连接已关闭')
+    binary(key, 32)
+    const deviceId = uuid(host.deviceId)
+    if (deviceId === this.repository.device.deviceId) throw new LanError(400, '不能与本机配对')
+    this.repository.registerDeploymentPeer({ deviceId, publicKey: publicKey(host.publicKey), name: text(host.name),
+      key, addresses: [hostEndpoint(address)], revoked: false, dedicated: true, allowRemote: true })
+    const capabilities = await this.hostRequest<{ dedicated: boolean; canManage: boolean; protocolVersion: number }>(deviceId, 'GET', 'capabilities')
+    if (capabilities.protocolVersion !== 2 || capabilities.dedicated !== true || capabilities.canManage !== true) throw new LanError(403, '云主机尚未确认本机管理员身份')
+    return { paired: true as const, deviceId }
+  }
   hosts() { return this.remote.hosts(this.addresses()) }
+  removeHosts(hostDeviceIds: string[]) {
+    if (this.options.connectionPosture !== 'cloud') throw new LanError(409, '请先切换到云主机共享模式')
+    if (!this.active()) throw new LanError(503, '共享资料库账号连接已关闭')
+    this.remote.removeHosts(hostDeviceIds.map(uuid))
+  }
   hostRequest<T>(deviceId: string, method: string, route: string, body?: unknown) { return this.remote.hostRequest<T>(deviceId, method, route, body) }
   deploymentIdentity() { const { deviceId, publicKey } = this.repository.device; return { deviceId, publicKey } }
+  async deploymentHostIdentities(address: string): Promise<HostAdministrator[]> {
+    const endpoint = hostEndpoint(address)
+    const identities = this.repository.peers()
+      .filter(peer => !peer.revoked && (peer.dedicated ?? peer.allowRemote) && peer.addresses.includes(endpoint))
+      .map(({ deviceId, publicKey }) => ({ deviceId, publicKey }))
+    if (identities.length < 2) return identities
+    const probes = await Promise.allSettled(identities.map(identity =>
+      this.hostRequest<{ dedicated: boolean; protocolVersion: number }>(identity.deviceId, 'GET', 'capabilities')))
+    const online = identities.filter((_, index) => {
+      const probe = probes[index]
+      return probe?.status === 'fulfilled' && probe.value.dedicated === true && probe.value.protocolVersion === 2
+    })
+    return online.length ? online : identities
+  }
   acceptsSpace(spaceId: string): boolean {
     const host = this.repository.host(spaceId)
     if (!host) return false

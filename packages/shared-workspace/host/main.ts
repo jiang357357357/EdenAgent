@@ -17,6 +17,7 @@ async function main(): Promise<void> {
   const runtime = await createSharedLanRuntime({ dataRoot: config.dataRoot, name: config.name, active: () => running,
     canPublish: () => true, dedicated: true, discovery: false, host: config.host, port: config.port,
     publicAddresses: config.addresses, administrators: config.setup.administrators,
+    ...(config.setup.registration ? { administratorRegistration: config.setup.registration } : {}),
     ...(config.cert && config.key ? { tls: { cert: readFileSync(config.cert), key: readFileSync(config.key) } } : {}),
   })
   let invitationExpires = 0
@@ -26,7 +27,8 @@ async function main(): Promise<void> {
     process.stdout.write(JSON.stringify({ event: 'shared_host_pairing_invitation', code: invitation.code,
       expiresAt: invitation.expiresAt, addresses: runtime.network().addresses }) + '\n')
   }
-  process.stdout.write(JSON.stringify({ event: 'shared_host_ready', ...runtime.network(), dataRoot: config.dataRoot }) + '\n')
+  process.stdout.write(JSON.stringify({ event: 'shared_host_ready', ...runtime.network(), ...runtime.deploymentIdentity(),
+    registrationId: config.setup.registration?.id, dataRoot: config.dataRoot }) + '\n')
   invite()
   const refresh = setInterval(() => {
     const paired = runtime.network().peers.some(peer => peer.paired && config.setup.administrators.some(admin => admin.deviceId === peer.deviceId))

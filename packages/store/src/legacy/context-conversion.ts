@@ -1,7 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { legacyContextCheckpoint } from '@eden/runtime-pi'
-import { toJson } from '@eden/api'
+import { toJson, type JsonValue } from '@eden/api'
 import { legacyContextActors, legacyContextPrepared } from './context-targets.ts'
+import { restoreEventContent } from '../event-content.ts'
+
+function omittedMessage(payload: JsonValue): boolean {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.message == null) return true
+  return typeof payload.message === 'object' && !Array.isArray(payload.message) && payload.message.transient === true
+}
+
 function history(db: DatabaseSync, sessionId: string) {
   const compact = db.prepare("SELECT id,CAST(seq AS TEXT) AS seq,payload_json FROM events WHERE session_id=? AND kind='context.compacted' ORDER BY seq DESC LIMIT 1").get(sessionId)
   const summary = compact ? JSON.parse(String(compact.payload_json)) : null
@@ -15,9 +22,9 @@ function history(db: DatabaseSync, sessionId: string) {
     ORDER BY e.seq`)
   let bytes = 0
   for (const event of statement.iterate(sessionId, start)) {
-    const payload = JSON.parse(String(event.payload_json))
-    if (event.kind === 'agent.message_end' && (payload.message == null || payload.message.transient === true)) continue
-    bytes += Buffer.byteLength(String(event.payload_json))
+    const payload = restoreEventContent(db, JSON.parse(String(event.payload_json)))
+    if (event.kind === 'agent.message_end' && omittedMessage(payload)) continue
+    bytes += Buffer.byteLength(JSON.stringify(payload))
     if (bytes > 512 * 1024) throw new Error('Historical context requires explicit compaction before continuation')
     result.push(toJson({ sourceEventId: String(event.id), sequence: String(event.seq), kind: String(event.kind), createdAt: Number(event.created_at), payload }))
   }

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import signal
 import time
+import sysconfig
 
 operation, location, node_for_libraries = sys.argv[1:]
 root = Path(location).resolve()
@@ -48,7 +49,7 @@ def copy_file(source):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination, follow_symlinks=True)
 
-for binary in ["/bin/sh", "/usr/bin/uname", node_for_libraries]:
+for binary in ["/bin/sh", "/bin/mkdir", "/usr/bin/uname", node_for_libraries]:
     if binary != node_for_libraries:
         copy_file(binary)
     output = subprocess.check_output(["ldd", binary], text=True)
@@ -58,6 +59,13 @@ for binary in ["/bin/sh", "/usr/bin/uname", node_for_libraries]:
                 if binary == node_for_libraries and ('libstdc++' in value or 'libgcc_s' in value):
                     continue
                 copy_file(value)
+
+# Debian's dynamically linked system Node may omit legacy glibc DSOs that the
+# bundled upstream Node needs. They are base OS libraries, not app runtimes.
+for name in ['libdl.so.2', 'libpthread.so.0', 'librt.so.1']:
+    library = Path('/lib') / sysconfig.get_config_var('MULTIARCH') / name
+    if library.is_file():
+        copy_file(str(library))
 
 (root / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/sh\n")
 (root / "etc/group").write_text("root:x:0:\n")

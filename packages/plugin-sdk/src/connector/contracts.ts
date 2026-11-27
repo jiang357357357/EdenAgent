@@ -8,7 +8,7 @@ export interface ConnectorContext extends ConnectorInitialize {
   publish(eventType: string, externalId: string, payload: JsonValue): void
   /** Resolves only after host persistence; retry an unknown outcome with the same externalId and payload. */
   publishConfirmed(eventType: string, externalId: string, payload: JsonValue): Promise<{ id: string; jobId: string | null; duplicate: boolean }>
-  status(state: ConnectorHealth['state']): void
+  status(state: ConnectorHealth['state'], detail?: string): void
 }
 export interface ConnectorCall {
   capability: string

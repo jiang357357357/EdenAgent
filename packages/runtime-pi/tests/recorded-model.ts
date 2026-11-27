@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import type { JsonValue, RuntimeCheckpoint } from '@eden/api'
 import type { RuntimeOptions } from '../src/index.ts'
 
-export type RecordedReply = { text: string; thinking?: string } | { tool: string; input: Record<string, unknown> } | { wait: true } |
+export type RecordedReply = { text: string; thinking?: string } | { tool: string; input: Record<string, unknown>; text?: string; thinking?: string } | { wait: true } |
   { error: string; partial?: string } | { status: number; error: string }
 
 export async function recordedModel(replies: RecordedReply[]) {
@@ -37,6 +37,8 @@ export async function recordedModel(replies: RecordedReply[]) {
       response.flushHeaders()
       setTimeout(() => response.destroy(new Error(reply.error)), 10)
     } else if (reply && 'tool' in reply) {
+      if (reply.thinking) chunk({ reasoning_content: reply.thinking })
+      if (reply.text) chunk({ content: reply.text })
       chunk({ tool_calls: [{ index: 0, id: `call-${requests.length}`, type: 'function', function: { name: reply.tool, arguments: JSON.stringify(reply.input) } }] })
       chunk({}, 'tool_calls')
     } else {

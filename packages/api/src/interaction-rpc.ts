@@ -15,6 +15,7 @@ export const permissionRequestSchema = z.object({
 export const questionRequestSchema = z.object({
   id: z.string().uuid(), sessionId: z.string().uuid(), turnId: z.string().uuid(),
   state: z.string(), questions: z.array(questionItemSchema), createdAt: z.number().int(),
+  toolCallId: z.string().min(1).optional(),
 })
 const workspaceInfoSchema = z.object({
   name: z.string(), path: z.string(),

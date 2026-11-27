@@ -332,7 +332,7 @@ export interface RpcMethodMap {
   "turn.follow_up": { params: TurnQueueParams; result: TurnQueueResult }
   "turn.cancel": { params: SessionReadParams; result: { sessionId: SessionId; cancellationRequested: boolean } }
   "event.list": { params: EventListParams; result: EventPage }
-  "message.list": { params: MessageListParams; result: EventPage }
+  "message.list": { params: MessageListParams; result: EventPage & { directorRuns?: DirectorRunInfo[] } }
   "message.delete": { params: { sessionId: SessionId; messageId: string; scope?: "message" | "reply" }; result: { sessionId: SessionId; messageId: string; deleted: true; messageIds?: string[] } }
   "message.reply.read": { params: { sessionId: SessionId; messageId: string }; result: { sessionId: SessionId; messageId: string; messageIds: string[]; text: string } }
   "permission.list": { params: PermissionListParams; result: PermissionRequestInfo[] }

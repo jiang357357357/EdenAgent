@@ -5,7 +5,7 @@ export type { SharedSshTarget, SharedHostDeploymentInput, SharedHostDeploymentJo
 export type { JsonValue } from './json.ts'
 export { runtimeOriginSchema, durableEventSchema, runtimeCheckpointSchema } from './runtime.ts'
 export type { RuntimeOrigin, DurableEvent, RuntimeCheckpoint } from './runtime.ts'
-export { protocolVersion, websocketProtocol, tokenProtocolPrefix, rpcRequestSchema, initializeSchema,
+export { protocolVersion, websocketProtocol, tokenProtocolPrefix, isRpcRecoveryMethod, rpcRequestSchema, initializeSchema,
   sessionIdSchema, sessionCreateSchema, sessionListSchema, turnStartSchema, eventListSchema } from './rpc.ts'
 export { sessionTitleSchema, sessionParticipantsSchema, messageListSchema, sessionCompactSchema, turnQueueSchema } from './rpc.ts'
 export { workspaceSwitchSchema, workspacePathSchema } from './rpc.ts'
@@ -125,7 +125,9 @@ export { modelStatusSchema } from './model-status.ts'
 export type { ModelStatus } from './model-status.ts'
 export { monSyncResultSchema } from './mon-sync.ts'
 export type { MonSyncResult } from './mon-sync.ts'
-export { sessionSummarySchema, sessionEventSchema } from './session-rpc.ts'
+export { sessionSummarySchema, sessionEventSchema, streamCompactionCapability, streamCompactedEvent, streamCompactedPayloadSchema } from './session-rpc.ts'
+export { voiceCallKeySchema, voiceCallSubmitSchema } from './voice-call.ts'
+export type { VoiceCallAnswer, VoiceCallTurn } from './voice-call.ts'
 export type { SessionSummary, SessionEvent } from './session-rpc.ts'
 export { replyTimerTurnSchema, replyTimerSnapshotSchema, replyTimerBreakdownSchema } from './session-timing.ts'
 export type { ReplyTimerTurn, ReplyTimerSnapshot, ReplyTimerBreakdown } from './session-timing.ts'
@@ -186,6 +188,8 @@ export { modelContextUsage } from './model-context-usage.ts'
 export { modelParticipant, modelCharacterProfile } from './model-participant.ts'
 
 export { accentThemeSchema, type AccentTheme } from "./ui-preferences.ts"
+export { consumeSpeechStream, extractSpeakableText, speechChunksForTTS, speechStreamKey, textForTTS } from "./speech-text.ts"
+export type { CommittedSpeechChunk, SpeechStreamCursor, SpeechStreamUpdate } from "./speech-text.ts"
 
 export { baseThemeSchema, type BaseTheme } from "./ui-preferences.ts"
 
@@ -197,10 +201,7 @@ export type { PromptMode, PromptModeConfig } from './prompt-mode.ts'
 export type { OperationFailureDetails } from './operation-failure.ts'
 export { QQ_FILE_MAX_BYTES, QQ_FILE_MAX_BASE64_LENGTH, QQ_FILE_MAX_JSON_BYTES,
   QQ_FILE_MAX_ATTACHMENTS, QQ_FILE_MAX_INPUT_BYTES, QQ_FILE_TRANSFER_TIMEOUT_MS } from './qq-files.ts'
-export { QQ_GROUP_CONTEXT_PROTOCOL, QQ_GROUP_CONTEXT_LEGACY_PROTOCOL, QQ_GROUP_CONTEXT_MAX_CHARS, QQ_GROUP_TURN_MAX_JSON_BYTES,
-  qqGroupContextSchema } from './qq-group-context.ts'
-export type { QqGroupContext } from './qq-group-context.ts'
-export { QQ_SHARED_HISTORY_PROTOCOL, qqSharedContextSchema, qqSharedMessageSchema } from './qq-shared-history.ts'
+export { QQ_SHARED_HISTORY_PROTOCOL, QQ_GROUP_TURN_MAX_JSON_BYTES, qqSharedContextSchema, qqSharedMessageSchema } from './qq-shared-history.ts'
 export type { QqSharedContext, QqSharedMessage } from './qq-shared-history.ts'
 export { credentialHidden, credentialValues, redactCredentialText, redactCredentialJson } from './credential-redaction.ts'
 export { mapJsonText } from './json-text-projection.ts'
@@ -221,3 +222,10 @@ export { extensionContributionsSchema, extensionStateRequestSchema, extensionSta
 export type { ExtensionContributions, ExtensionWhen, ExtensionTreeItem } from './extension-contributions.ts'
 export { memoryModelStatusSchema } from './memory-model.ts'
 export type { MemoryModelStatus } from './memory-model.ts'
+export { douyinChannelIdentitySchema, douyinTurnSchema, douyinStatusSchema } from './douyin-channel.ts'
+export type { DouyinStatus } from './douyin-channel.ts'
+export type { DouyinTurn } from './douyin-channel.ts'
+export { douyinImageSchema, douyinVideoSchema, DOUYIN_IMAGE_MAX_BYTES, DOUYIN_VIDEO_MAX_BYTES, DOUYIN_TURN_MAX_JSON_BYTES } from './douyin-channel.ts'
+export { douyinGallerySchema, DOUYIN_GALLERY_MAX_IMAGES, DOUYIN_GALLERY_MAX_BYTES } from './douyin-channel.ts'
+export { douyinQuerySchema, douyinExecuteSchema, douyinFileSchema, douyinBlobSchema } from './douyin-tools.ts'
+export { douyinInteractionsSchema, douyinRespondSchema } from './douyin-channel.ts'

@@ -8,7 +8,7 @@ import { mapModelHistoryText } from '../../Server/src/modules/tool-results/index
 import { restoreStreamPayload } from '../../Server/src/modules/sessions/stream-persistence.ts'
 
 const historyColumns = {
-  events: ['payload_json'], runtime_checkpoints: ['checkpoint_json'], actor_checkpoints: ['checkpoint_json'],
+  events: ['payload_json'], runtime_checkpoints: ['checkpoint_json'], actor_checkpoints: ['checkpoint_json'], checkpoint_entries: ['entry_json'],
   inputs: ['text', 'metadata_json'], input_signals: ['text'], tool_operations: ['request_json', 'result_json', 'error_json'],
   permission_requests: ['request_json'], question_requests: ['questions_json', 'answers_json'],
   memory_extractions: ['user_text', 'assistant_text', 'candidates_json', 'error'],
@@ -61,7 +61,9 @@ export function sanitizeMemory({ filename, sessionId, characterId, memoryId, exp
           const row = db.prepare(`SELECT ${quote(update.column)} AS value FROM ${quote(update.table)} WHERE rowid=?`).get(update.rowid)
           if (update.table === 'events') update.value = rehash(streamRows.get(update.rowid) ?? mask(row.value, hidden), hashes)
           else update.value = mask(row.value, hidden)
-          db.prepare(`UPDATE ${quote(update.table)} SET ${quote(update.column)}=? WHERE rowid=?`).run(update.value, update.rowid)
+          if (update.table === 'checkpoint_entries')
+            db.prepare('UPDATE checkpoint_entries SET entry_json=?,entry_hash=? WHERE rowid=?').run(update.value, digest(update.value), update.rowid)
+          else db.prepare(`UPDATE ${quote(update.table)} SET ${quote(update.column)}=? WHERE rowid=?`).run(update.value, update.rowid)
         }
         for (const [old, entry] of hashes) {
           db.prepare('INSERT OR IGNORE INTO request_contents(hash,content_json) VALUES(?,?)').run(entry.hash, entry.content)

@@ -10,6 +10,7 @@ export const attachmentSnapshotSchema = attachmentRefSchema.extend({
   sha256: blobInfoSchema.shape.sha256,
   byteLength: blobInfoSchema.shape.byteLength,
   kind: z.enum(['image', 'file']),
+  width: z.number().int().positive().optional(), height: z.number().int().positive().optional(),
 })
 export const attachmentSnapshotsSchema = z.array(attachmentSnapshotSchema).max(32)
 export type AttachmentRef = z.infer<typeof attachmentRefSchema>

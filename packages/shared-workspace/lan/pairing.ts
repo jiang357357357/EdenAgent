@@ -48,8 +48,11 @@ export class LanPairing {
     pending.response = seal({ data: reply, signature: signature(reply, this.repository.device) }, key, `${context}:response`)
     return pending.response
   }
-  async join(code: string, address: string | undefined, port: number, signal: AbortSignal, allowRemote = false): Promise<{ paired: true; deviceId: string }> {
+  async join(code: string, address: string | undefined, port: number, signal: AbortSignal, allowRemote = false,
+    expectedHostDeviceId?: string): Promise<{ paired: true; deviceId: string }> {
     const invite = decodeInvitation(code, allowRemote), context = `pair:${invite.id}`, key = binary(invite.secret, 32), device = this.repository.device
+    if (expectedHostDeviceId && invite.deviceId !== expectedHostDeviceId)
+      throw new LanError(409, '配对邀请属于另一台主机。请核对邀请，或使用「连接已有云主机」。')
     if (invite.deviceId === device.deviceId) throw new LanError(400, '不能与本机配对')
     const addresses = address ? [allowRemote ? hostEndpoint(address) : endpoint(hostEndpoint(address))] : invite.addresses
     if (!addresses.length) throw new LanError(400, '邀请中没有局域网地址，请填写对方电脑的 IPv4 地址和端口')

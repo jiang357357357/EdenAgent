@@ -58,7 +58,7 @@ test('invalid image data is rejected before any checkpoint or model request', as
       callbacks: { ...record.handlers, async checkpoint() { checkpoints++ } } })
     await assert.rejects(runtime.prompt('Image', [{ ...image, data: 'not base64!' }]), /base64/)
     await assert.rejects(runtime.prompt('Image', [{ ...image, data: 'AB==' }]), /Noncanonical/)
-    await assert.rejects(runtime.prompt('Image', Array.from({ length: 9 }, () => image)), /eight/)
+    await assert.rejects(runtime.prompt('Image', Array.from({ length: 21 }, () => image)), /twenty/)
     assert.equal(checkpoints, 0)
     assert.equal(model.requests.length, 0)
   } finally { await model.close() }

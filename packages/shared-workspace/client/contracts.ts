@@ -1,4 +1,5 @@
-export const MAX_FILE_BYTES = 16 * 1024 * 1024
+export const MAX_FILE_MIB = 100
+export const MAX_FILE_BYTES = MAX_FILE_MIB * 1024 * 1024
 export interface SharedFile { fileId: string; path: string; revision: number; deleted: boolean; sha256: string | null; size: number }
 export interface Commit extends Omit<SharedFile, 'revision'> { operationId: string; baseRevision: number }
 export interface Remote {

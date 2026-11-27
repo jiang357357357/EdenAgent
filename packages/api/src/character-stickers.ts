@@ -7,8 +7,9 @@ export const stickerRememberInputSchema = z.object({
   name: text(64), description: text(2000), emotion: text(64), intent: text(64),
   aliases: z.array(text(200)).min(1).max(30),
   blobId: z.uuid().optional(), imageUrl: z.string().url().max(8192).optional(),
-}).strict().refine(value => Number(Boolean(value.blobId)) + Number(Boolean(value.imageUrl)) === 1,
-  'Choose exactly one image source: blobId or imageUrl')
+  source: z.literal('last_image').optional(),
+}).strict().refine(value => Number(Boolean(value.blobId)) + Number(Boolean(value.imageUrl)) + Number(Boolean(value.source)) === 1,
+  'Choose exactly one image source: blobId, imageUrl or source=last_image')
 
 export const characterStickerSchema = z.object({
   id: z.number().int().positive(), character_id: z.number().int().positive(), name: text(200),

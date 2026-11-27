@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import type { HostAdministrator } from '../lan/contracts.ts'
-import { hostEndpoint, publicKey, record, text, uuid } from '../lan/validation.ts'
+import type { AdministratorRegistration, HostAdministrator } from '../lan/contracts.ts'
+import { binary, hostEndpoint, publicKey, record, text, uuid } from '../lan/validation.ts'
 
-export interface HostSetup { schemaVersion: 1; capability: 'workspace.publish.v2'; administrators: HostAdministrator[] }
+export interface HostSetup { schemaVersion: 1; capability: 'workspace.publish.v2'; administrators: HostAdministrator[]; registration?: AdministratorRegistration }
 export interface HostConfiguration {
   setup: HostSetup; dataRoot: string; name: string; host: string; port: number; addresses: string[]
   cert?: string; key?: string; monpmConfig?: string
@@ -19,7 +19,13 @@ function setup(value: unknown): HostSetup {
     return { deviceId: uuid(admin.deviceId), publicKey: publicKey(admin.publicKey) }
   })
   if (new Set(administrators.map(value => value.deviceId)).size !== administrators.length) throw new Error('共享主机管理员身份重复')
-  return { schemaVersion: 1, capability: 'workspace.publish.v2', administrators }
+  const registration = input.registration === undefined ? undefined : record(input.registration)
+  if (registration) {
+    if (administrators.length !== 1) throw new Error('部署注册必须指定唯一管理员子机')
+    binary(registration.key, 32)
+  }
+  return { schemaVersion: 1, capability: 'workspace.publish.v2', administrators,
+    ...(registration ? { registration: { id: uuid(registration.id), key: String(registration.key), name: text(registration.name) } } : {}) }
 }
 
 export function readHostConfiguration(args: string[]): HostConfiguration {

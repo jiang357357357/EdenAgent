@@ -29,10 +29,10 @@ export async function buildServer(root = fileURLToPath(new URL('../../', import.
   )))
   // Workers are created per turn; bundle the public SDK graph to avoid resolving many separate modules again.
   await Promise.all([
-    build({ ...common, entryPoints: { main: 'Server/src/main.ts',
+    build({ ...common, entryPoints: { main: 'Server/src/main.ts', 'shared-workspace-service': 'Server/src/shared-workspace-main.ts',
       'workspace-search-worker': 'Server/src/modules/workspace/workspace-search-worker.ts',
       'desktop-broker': 'Server/src/modules/desktop/broker-entry.ts', 'cua-worker': 'Server/src/modules/desktop/cua-worker.ts' },
-      external: ['@earendil-works/*', '@trycua/*', 'koffi', 'ajv', 'ws', 'zod', 'typebox', 'esbuild', 'playwright-core', 'onnxruntime-node', 'onnx-proto', '@huggingface/tokenizers', 'ssh2'] }),
+      external: ['@earendil-works/*', '@trycua/*', 'koffi', 'ajv', 'ws', 'zod', 'typebox', 'esbuild', 'playwright-core', 'onnxruntime-node', 'onnx-proto', '@huggingface/tokenizers', 'ssh2', 'sharp'] }),
     build({ ...common, entryPoints: { 'connector-sdk': 'packages/plugin-sdk/src/connector/index.ts' } }),
     buildRuntimeWorker(root, directory),
     buildSharedWorkspaceHost(root, path.join(directory, 'shared-workspace-host.mjs')),

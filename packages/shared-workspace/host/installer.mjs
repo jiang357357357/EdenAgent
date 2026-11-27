@@ -2,7 +2,7 @@
 import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { installHostRuntime } from './runtime-install.mjs'
@@ -30,6 +30,28 @@ async function regular(filename, directory = false) {
   if (value && (value.isSymbolicLink() || (directory ? !value.isDirectory() : !value.isFile()))) fail('unsafe_path')
   return value
 }
+async function checkHostIdentity(root) {
+  const expected = input.expectedHostIdentities ?? []
+  const data = path.join(root, 'data'), lan = path.join(data, 'lan')
+  await regular(data, true)
+  await regular(lan, true)
+  const filename = path.join(lan, 'device.json')
+  if (!await regular(filename)) {
+    if (await regular(path.join(lan, 'lan.sqlite'))) fail('host_identity_missing')
+    if (expected.length) fail('host_identity_mismatch')
+    return
+  }
+  let identity
+  try {
+    identity = JSON.parse(await fs.readFile(filename, 'utf8'))
+    const key = createPrivateKey({ key: Buffer.from(identity.privateKey, 'base64url'), format: 'der', type: 'pkcs8' })
+    const publicKey = createPublicKey(key).export({ format: 'der', type: 'spki' }).toString('base64url')
+    if (typeof identity.deviceId !== 'string' || key.asymmetricKeyType !== 'ed25519' || publicKey !== identity.publicKey)
+      fail('host_identity_invalid')
+  } catch { fail('host_identity_invalid') }
+  if (expected.length && !expected.some(item => item.deviceId === identity.deviceId && item.publicKey === identity.publicKey))
+    fail('host_identity_mismatch')
+}
 async function prepareDirectory() {
   const root = path.resolve(input.directory || path.join(os.homedir(), '.local/share/eden-shared-host'))
   if (!path.isAbsolute(input.directory || root) || root === '/' || root.split('/').filter(Boolean).length < 2) fail('unsafe_path')
@@ -42,9 +64,10 @@ async function prepareDirectory() {
   const marker = await regular(markerPath)
   if (marker) {
     const value = JSON.parse(await fs.readFile(markerPath, 'utf8'))
-    if (value.kind !== 'eden-shared-host' || value.administrator.deviceId !== input.administrator.deviceId
-      || value.administrator.publicKey !== input.administrator.publicKey) fail('wrong_owner')
+    // SSH authentication and filesystem ownership authorize a new deployment administrator.
+    if (value.kind !== 'eden-shared-host') fail('unmanaged_directory')
   } else if (stat && (await fs.readdir(root)).length) fail('unmanaged_directory')
+  await checkHostIdentity(root)
   await fs.mkdir(root, { recursive: true, mode: 0o700 })
   await fs.chmod(root, 0o700)
   if (!marker) await fs.writeFile(markerPath, JSON.stringify({ kind: 'eden-shared-host', administrator: input.administrator,
@@ -83,6 +106,8 @@ async function lock(root) {
 async function install(root, markerPath) {
   const entry = path.join(root, 'eden-shared-host.mjs'), cfg = path.join(root, 'shared-host.monpm.json')
   const previous = await regular(cfg)
+  const backup = path.join(root, '.deployment-backup')
+  if (await info(backup)) fail('deployment_recovery_required')
   await regular(entry)
   await regular(path.join(root, 'data'), true)
   await regular(path.join(root, 'data/host-setup.json'))
@@ -96,20 +121,22 @@ async function install(root, markerPath) {
   if (createHash('sha256').update(bytes).digest('hex') !== input.sha256) fail('hash_mismatch')
   const stage = await fs.mkdtemp(path.join(root, '.upload-'))
   try {
-    const entryStage = path.join(stage, 'host.mjs'), configStage = path.join(stage, 'config.json')
+    const entryStage = path.join(stage, 'host.mjs'), configStage = path.join(stage, 'config.json'), setupStage = path.join(stage, 'setup.json')
     await fs.writeFile(entryStage, bytes, { mode: 0o600, flag: 'wx' })
     await fs.writeFile(configStage, JSON.stringify(config(root), null, 2), { mode: 0o600, flag: 'wx' })
+    await fs.writeFile(setupStage, JSON.stringify({ schemaVersion: 1, capability: 'workspace.publish.v2',
+      administrators: [input.administrator], registration: input.registration }), { mode: 0o600, flag: 'wx' })
     await command(process.execPath, ['--check', entryStage])
     await command(input.monpmPath, ['config', 'check', '-config', configStage, '-json'])
     if (previous) {
-      const backupRoot = path.join(root, 'backups')
-      await regular(backupRoot, true)
-      const backup = path.join(backupRoot, randomUUID())
-      await fs.mkdir(backup, { recursive: true, mode: 0o700 })
+      await fs.mkdir(backup, { mode: 0o700 })
       await fs.copyFile(entry, path.join(backup, 'eden-shared-host.mjs'))
       await fs.copyFile(cfg, path.join(backup, 'shared-host.monpm.json'))
+      if (await regular(path.join(root, 'data/host-setup.json'))) await fs.copyFile(path.join(root, 'data/host-setup.json'), path.join(backup, 'host-setup.json'))
       await command(input.monpmPath, ['stop', app, '-config', cfg])
     }
+    await fs.mkdir(path.join(root, 'data'), { recursive: true, mode: 0o700 })
+    await fs.rename(setupStage, path.join(root, 'data/host-setup.json'))
     await fs.rename(entryStage, entry); await fs.rename(configStage, cfg)
     await fs.writeFile(markerPath, JSON.stringify({ kind: 'eden-shared-host', administrator: input.administrator,
       sha256: input.sha256, installedAt: Date.now() }), { mode: 0o600 })
@@ -127,21 +154,21 @@ async function install(root, markerPath) {
     await command(input.monpmPath, ['reload', '-config', cfg])
     await command(input.monpmPath, ['start', app, '-config', cfg])
     emit({ event: 'started', address: input.publicAddress, bootService })
-    return { cfg, bootService }
+    return { cfg, bootService, backup: previous ? backup : undefined }
   } finally {
     // Only remove the exact temporary directory created by this invocation.
-    for (const name of ['host.mjs', 'config.json']) await fs.unlink(path.join(stage, name)).catch(error => { if (error.code !== 'ENOENT') throw error })
+    for (const name of ['host.mjs', 'config.json', 'setup.json']) await fs.unlink(path.join(stage, name)).catch(error => { if (error.code !== 'ENOENT') throw error })
     await fs.rmdir(stage)
   }
 }
-async function invitation(cfg) {
+async function registeredHost(cfg) {
   for (let attempt = 0; attempt < 40; attempt++) {
     const text = await command(input.monpmPath, ['logs', app, '-config', cfg, '-stream', 'stdout', '-tail', '80'])
     let result
     for (const line of text.split('\n')) {
       try {
         const item = JSON.parse(line.slice(line.indexOf('{')))
-        if (item.event === 'shared_host_pairing_invitation' && item.expiresAt > Date.now() + 10_000) result = item
+        if (item.event === 'shared_host_ready' && item.registrationId === input.registration.id) result = item
       } catch { /* MonPM also emits human-readable log headers. */ }
     }
     if (result) return result
@@ -159,9 +186,15 @@ try {
     const installed = await installHostRuntime(root, input.runtime)
     input.nodePath = installed.node; input.monpmPath = installed.monpm
     input.privateLibraryPath = input.runtime.usePrivateLibraries ? installed.libraryPath : undefined
-    const { cfg, bootService } = await install(root, markerPath)
-    const ready = await invitation(cfg)
-    emit({ event: 'ready', code: ready.code, address: input.publicAddress, directory: root, bootService })
+    const { cfg, bootService, backup } = await install(root, markerPath)
+    const ready = await registeredHost(cfg)
+    if (backup) {
+      for (const name of ['eden-shared-host.mjs', 'shared-host.monpm.json', 'host-setup.json'])
+        await fs.unlink(path.join(backup, name)).catch(error => { if (error.code !== 'ENOENT') throw error })
+      await fs.rmdir(backup)
+    }
+    emit({ event: 'ready', deviceId: ready.deviceId, publicKey: ready.publicKey, name: ready.name,
+      registrationId: ready.registrationId, address: input.publicAddress, directory: root, bootService })
   } finally { await release() }
 } catch (error) {
   emit({ event: 'error', code: error.message }); process.exitCode = 1

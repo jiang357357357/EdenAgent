@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { legacyContextActors } from './context-targets.ts'
+import { restoreEventContent } from '../event-content.ts'
 
 export function contextReviewTarget(db: DatabaseSync, sessionId: string) {
   const session = db.prepare('SELECT id,created_at FROM sessions WHERE id=?').get(sessionId)
@@ -28,7 +29,7 @@ export function* contextReviewLines(db: DatabaseSync, sessionId: string): Genera
     EXISTS(SELECT 1 FROM events done WHERE done.session_id=e.session_id AND done.turn_id=e.turn_id AND done.kind='turn.completed') AS turn_completed
     FROM events e WHERE e.session_id=? AND e.kind IN ('agent.message_end','context.compacted','context.skill_snapshot','context.subagent_notification') ORDER BY e.seq`)
   for (const row of rows.iterate(sessionId)) yield JSON.stringify({ id: String(row.id), sequence: String(row.seq), kind: String(row.kind),
-    createdAt: Number(row.created_at), turnCompleted: row.turn_completed === 1, payload: JSON.parse(String(row.payload_json)) }) + '\n'
+    createdAt: Number(row.created_at), turnCompleted: row.turn_completed === 1, payload: restoreEventContent(db, JSON.parse(String(row.payload_json))) }) + '\n'
 }
 
 export function contextReviewDigest(db: DatabaseSync, sessionId: string): string {
