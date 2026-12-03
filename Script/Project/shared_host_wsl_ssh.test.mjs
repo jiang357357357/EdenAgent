@@ -83,8 +83,17 @@ test('key-only Linux host over real SSH/SFTP: encrypted private key, automatic r
     await writeFile(path.join(source.root, 'proof.txt'), 'Windows -> SSH Linux host -> Windows receiver')
     await source.client.sync(); await targetClient.client.sync()
     assert.equal(await readFile(path.join(targetClient.root, 'proof.txt'), 'utf8'), 'Windows -> SSH Linux host -> Windows receiver')
+    const installedMonpm = path.posix.join(path.posix.dirname(config.apps[0].command), 'monpm')
+    const monpmConfig = directory + '/shared-host.monpm.json'
+    await fresh.exec('/bin/sh', ['-c', 'HOME=/root XDG_CACHE_HOME=/root/.cache XDG_RUNTIME_DIR= "$@"',
+      '--', installedMonpm, 'daemon', 'shutdown', '-config', monpmConfig])
+    const legacyMonpm = (...args) => fresh.exec('/bin/sh', ['-c', 'HOME=/root XDG_RUNTIME_DIR=/run/user/0 "$@"',
+      '--', installedMonpm, ...args, '-config', monpmConfig])
+    await legacyMonpm('start', 'shared-workspace-host')
+    assert.equal((await legacyMonpm('daemon', 'status')).stdout.trim(), 'daemon running')
     const repeated = await finished(jobs, jobs.start(input).id)
     assert.equal(repeated.state, 'succeeded', repeated.message); assert.equal(repeated.deviceId, hostId)
+    assert.equal((await legacyMonpm('daemon', 'status')).stdout.trim(), 'daemon stopped')
     assert.equal((await admin.remote.request('GET', 'spaces')).spaces[0].id, created.space.id)
     await writeFile(path.join(targetClient.root, 'proof.txt'), 'persisted after SSH redeployment')
     await targetClient.client.sync(); await source.client.sync()
@@ -102,6 +111,7 @@ test('key-only Linux host over real SSH/SFTP: encrypted private key, automatic r
     assert.equal((await receiver.hostRequest(hostId, 'GET', 'spaces')).spaces[0].id, created.space.id)
     await assert.rejects(fresh.readJson(directory + '/.deployment-backup/shared-host.monpm.json'))
     assert.ok(fresh.commands.includes('uname -sm'))
+    assert.equal(fresh.commands.filter(command => command.startsWith('LC_ALL=C sha256sum < ')).length, 12)
     assert.ok(fresh.commands.every(command => !command.includes(fresh.password)))
   } catch (error) {
     console.error(error.message)

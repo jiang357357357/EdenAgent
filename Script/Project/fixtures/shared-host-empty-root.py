@@ -49,7 +49,7 @@ def copy_file(source):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination, follow_symlinks=True)
 
-for binary in ["/bin/sh", "/bin/mkdir", "/usr/bin/uname", node_for_libraries]:
+for binary in ["/bin/sh", "/bin/mkdir", "/usr/bin/uname", "/usr/bin/sha256sum", node_for_libraries]:
     if binary != node_for_libraries:
         copy_file(binary)
     output = subprocess.check_output(["ldd", binary], text=True)

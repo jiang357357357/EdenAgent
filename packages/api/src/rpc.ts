@@ -37,6 +37,7 @@ export const sessionIdSchema = z.object({ sessionId: z.string().uuid() }).strict
 export const sessionTitleSchema = sessionIdSchema.extend({ title: z.string().min(1).max(500) })
 export const sessionCompactSchema = sessionIdSchema.extend({ instructions: z.string().max(10000).default('') })
 export const turnQueueSchema = sessionIdSchema.extend({ text: z.string().trim().min(1).max(1_000_000) })
+export const turnSteerSchema = turnQueueSchema.extend({ expectedTurnId: z.string().uuid().optional(), clientUserMessageId: z.string().uuid().optional() })
 export const workspaceSwitchSchema = sessionIdSchema.extend({ path: z.string().min(1).max(4096) })
 export const workspacePathSchema = sessionIdSchema.extend({ path: z.string().max(4096) }).strict()
 export const sessionParticipantsSchema = sessionIdSchema.extend({ participants: z.array(jsonValue).max(32) })
@@ -46,6 +47,7 @@ export const sessionCreateSchema = z.object({
   environment: sessionEnvironmentSchema.optional(),
 }).strict()
 export const sessionListSchema = z.object({ limit: z.number().int().min(1).max(1000).default(100), includeClosed: z.boolean().default(false),
+  offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   archived: z.boolean().optional(),
   includeBackground: z.boolean().default(false), purpose: sessionPurposeSchema.optional(), sourceChannel: sessionSourceChannelSchema.optional() }).strict()
 export const turnStartSchema = z.object({

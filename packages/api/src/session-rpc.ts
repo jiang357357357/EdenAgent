@@ -11,6 +11,7 @@ import { directorRunSchema } from './director.ts'
 export const sessionSummarySchema = z.object({
   id: z.string().uuid(), title: z.string(), titleSource: z.string(),
   status: z.enum(['active', 'closed']), executionStatus: z.enum(['idle', 'busy']), runtimeOrigin: runtimeOriginSchema,
+  activeTurnId: z.string().uuid().nullable().optional(),
   archived: z.boolean().default(false),
   pinned: z.boolean().default(false), pinUpdatedAt: z.number().int().nonnegative().default(0),
   purpose: sessionPurposeSchema.default('user_chat'), sourceChannel: sessionSourceChannelSchema.default('app'),

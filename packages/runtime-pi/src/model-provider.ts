@@ -1,6 +1,6 @@
 import { isDeepSeek, samplingPayload } from './sampling-parameters.ts'
 import { createModels, createProvider } from '@earendil-works/pi-ai'
-import type { Api, Context, Model, Models } from '@earendil-works/pi-ai'
+import type { Api, AssistantMessage, Context, Model, Models } from '@earendil-works/pi-ai'
 import type { StreamOptions } from '@earendil-works/pi-ai'
 import { toJson, configuredModelSchema } from '@eden/api'
 import { assertRequestImages } from './request-images.ts'
@@ -14,10 +14,12 @@ import type { ModelRetryPolicy } from './model-retry.ts'
 import { observeTransport, type TransportDiagnostics } from './model-transport-diagnostics.ts'
 import { durableResponseStream } from './response-stream.ts'
 import { toolNameOrder } from './tool-presentation.ts'
+import { steeredResponseStream } from './steered-response-stream.ts'
 
-interface RequestControl { record(snapshot: JsonValue): Promise<void>; signal(): AbortSignal; toolVisible?(name: string): boolean; response?(snapshot: JsonValue): Promise<void>; failed?(error: unknown): void; event?(kind: string, payload: JsonValue): Promise<void>; retry?: ModelRetryPolicy; diagnostics?: TransportDiagnostics }
+interface RequestControl { record(snapshot: JsonValue): Promise<void>; signal(): AbortSignal; hasPendingSteer?(): boolean; hasImmediateSteer?(): boolean; toolVisible?(name: string): boolean; response?(snapshot: JsonValue): Promise<void>; failed?(error: unknown): void; event?(kind: string, payload: JsonValue): Promise<void>; retry?: ModelRetryPolicy; diagnostics?: TransportDiagnostics }
 
-export function createRuntimeModels(config: RuntimeModel, control: RequestControl, sessionId: string = randomUUID()): { models: Models; model: Model<'openai-completions'> } {
+export function createRuntimeModels(config: RuntimeModel, control: RequestControl, sessionId: string = randomUUID()):
+  { models: Models; model: Model<'openai-completions'>; steerSampling(): void; wasSteered(message: AssistantMessage): boolean } {
   configuredModelSchema.parse(config)
   const model: Model<'openai-completions'> = {
     id: config.id, name: config.id, api: 'openai-completions', provider: config.provider,
@@ -30,14 +32,24 @@ export function createRuntimeModels(config: RuntimeModel, control: RequestContro
       'x-opencode-session': createHash('sha256').update(sessionId).digest('hex') } } : {}),
   }
   const models = createModels({ authContext: { env: async () => undefined, fileExists: async () => false } })
-  const observe = (start: (scoped: RequestControl) => ReturnType<typeof completions.stream>) => {
+  const replacedResponses = new WeakSet<AssistantMessage>()
+  let activeSampling: AbortController | undefined
+  const observe = (start: (scoped: RequestControl) => ReturnType<typeof completions.stream>, interactive = false) => {
+    const steering = interactive ? new AbortController() : undefined
+    if (steering) {
+      activeSampling = steering
+      if (control.hasImmediateSteer?.()) steering.abort()
+    }
+    const turnSignal = control.signal()
+    const signal = steering ? AbortSignal.any([turnSignal, steering.signal]) : turnSignal
     const operationId = randomUUID()
     const emit = async (kind: string, payload: JsonValue) => { await control.event?.(kind, toJson({ operationId, ...(payload as object) })) }
-    return requestRetryStream(attempt => {
+    const failed = (error: unknown) => control.failed?.(error)
+    const stream = requestRetryStream(attempt => {
       const requestId = randomUUID(), started = Date.now()
       const diagnostics: TransportDiagnostics = { causes: [], secrets: config.apiKey ? [config.apiKey] : [] }
       let admitted = false
-      const source = observeTransport(diagnostics, () => start({ ...control, diagnostics, async record(snapshot) {
+      const source = observeTransport(diagnostics, () => start({ ...control, diagnostics, signal: () => signal, async record(snapshot) {
         await control.record(toJson({ ...(snapshot as Record<string, JsonValue>), requestId, operationId, attempt }))
         admitted = true
       } }))
@@ -47,8 +59,12 @@ export function createRuntimeModels(config: RuntimeModel, control: RequestContro
           endpoint: new URL(model.baseUrl).origin, durationMs: Date.now() - started,
           status: diagnostics.status ?? null, stopReason: message.stopReason, causes: diagnostics.causes })
         await control.response?.(toJson({ requestId, message, costConfigured: config.cost !== undefined }))
-      }, error => control.failed?.(error))
-    }, control.retry ?? defaultModelRetryPolicy, model, control.signal(), error => control.failed?.(error), emit)
+      }, failed)
+    }, control.retry ?? defaultModelRetryPolicy, model, signal, failed, emit)
+    if (!steering) return stream
+    return steeredResponseStream(stream, steering, turnSignal, () => control.hasPendingSteer?.() === true,
+      () => { if (activeSampling === steering) activeSampling = undefined },
+      message => { replacedResponses.add(message) })
   }
 
   models.setProvider(createProvider<'openai-completions'>({
@@ -61,12 +77,14 @@ export function createRuntimeModels(config: RuntimeModel, control: RequestContro
       streamSimple: (selected, context, options) => {
         assertCompletions(selected)
         const presented = modelContext(context, control)
-        return observe(scoped => completions.streamSimple(selected, presented, controlledOptions(options, scoped, presented.tools, config)))
+        // The harness supplies onPayload for conversational sampling. Compaction uses a separate completion path.
+        return observe(scoped => completions.streamSimple(selected, presented, controlledOptions(options, scoped, presented.tools, config)), Boolean(options?.onPayload))
       },
     },
     auth: { apiKey: { name: 'Eden configured credential', resolve: async () => ({ auth: { apiKey: config.apiKey ?? 'local' }, source: 'eden' }) } },
   }))
-  return { models, model }
+  return { models, model, steerSampling() { if (control.hasImmediateSteer?.()) activeSampling?.abort() },
+    wasSteered: message => replacedResponses.has(message) }
 }
 
 /** Do not mutate the harness context: its tools are also the execution lookup. */

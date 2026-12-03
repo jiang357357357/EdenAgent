@@ -103,8 +103,8 @@ export function createIsolatedRuntime(options: RuntimeOptions, policy: ProcessPo
     return stopping
   }
   return {
-    prompt: (text, images) => call('prompt', text, images), steer: (text, images) => call('steer', text, images),
-    followUp: (text, images) => call('followUp', text, images), compact: instructions => call('compact', instructions),
+    prompt: (text, images) => call('prompt', text, images), steer: (text, images, inputId, afterSentence) => call('steer', text, images, inputId, afterSentence),
+    followUp: (text, images, inputId) => call('followUp', text, images, inputId), compact: instructions => call('compact', instructions),
     waitForIdle: () => call('waitForIdle'), snapshot: () => call('snapshot'),
     async replaceTools(items) { await call('waitForIdle'); await call('replaceTools', tools.describe(items)) }, abort,
     completeText: text => call('completeText', text),

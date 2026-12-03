@@ -6,15 +6,15 @@ import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { installHostRuntime } from './runtime-install.mjs'
-import { installBootService, stopMonpmDaemon } from './boot-service.mjs'
+import { installBootService, monpmEnvironment, stopDeploymentDaemon } from './boot-service.mjs'
 
 const execute = promisify(execFile)
 const input = edenDeploymentInput
 const app = 'shared-workspace-host'
 const emit = value => process.stdout.write(JSON.stringify(value) + '\n')
 const fail = code => { throw new Error(code) }
-async function command(executable, args) {
-  try { return (await execute(executable, args, { timeout: 20_000, maxBuffer: 128 * 1024, encoding: 'utf8' })).stdout }
+async function command(executable, args, env) {
+  try { return (await execute(executable, args, { env, timeout: 20_000, maxBuffer: 128 * 1024, encoding: 'utf8' })).stdout }
   catch (error) {
     if (input.deploymentRoot) await fs.appendFile(path.join(input.deploymentRoot, 'deployment.log'), JSON.stringify({
       executable, action: args[0], message: error.message, stderr: String(error.stderr ?? '').slice(-8000),
@@ -103,8 +103,23 @@ async function lock(root) {
   await handle.writeFile(JSON.stringify({ pid: process.pid })); await handle.close()
   return () => fs.unlink(filename)
 }
+async function startBootService(config, env) {
+  if (!input.installService) return false
+  try {
+    await installBootService(input.monpmPath, config, command, env)
+    return true
+  } catch (error) {
+    const reason = String(error.stderr || error.message).trim().slice(-600)
+    await fs.appendFile(path.join(input.deploymentRoot, 'deployment.log'), JSON.stringify({
+      event: 'boot_service_unavailable', reason,
+    }) + '\n', { mode: 0o600 })
+    emit({ event: 'boot_service_unavailable', reason })
+    return false
+  }
+}
 async function install(root, markerPath) {
   const entry = path.join(root, 'eden-shared-host.mjs'), cfg = path.join(root, 'shared-host.monpm.json')
+  const env = await monpmEnvironment()
   const previous = await regular(cfg)
   const backup = path.join(root, '.deployment-backup')
   if (await info(backup)) fail('deployment_recovery_required')
@@ -133,7 +148,7 @@ async function install(root, markerPath) {
       await fs.copyFile(entry, path.join(backup, 'eden-shared-host.mjs'))
       await fs.copyFile(cfg, path.join(backup, 'shared-host.monpm.json'))
       if (await regular(path.join(root, 'data/host-setup.json'))) await fs.copyFile(path.join(root, 'data/host-setup.json'), path.join(backup, 'host-setup.json'))
-      await command(input.monpmPath, ['stop', app, '-config', cfg])
+      await stopDeploymentDaemon(input.monpmPath, cfg, command, env)
     }
     await fs.mkdir(path.join(root, 'data'), { recursive: true, mode: 0o700 })
     await fs.rename(setupStage, path.join(root, 'data/host-setup.json'))
@@ -141,29 +156,20 @@ async function install(root, markerPath) {
     await fs.writeFile(markerPath, JSON.stringify({ kind: 'eden-shared-host', administrator: input.administrator,
       sha256: input.sha256, installedAt: Date.now() }), { mode: 0o600 })
     emit({ phase: 'starting' })
-    if (previous) await stopMonpmDaemon(input.monpmPath, cfg, command)
-    let bootService = false
-    try {
-      if (!input.installService) throw new Error('boot_service_disabled')
-      await installBootService(input.monpmPath, cfg, command)
-      bootService = true
-    } catch {
-      // Some SSH accounts have no systemd user bus/linger permission. The result reports this explicitly.
-      emit({ event: 'boot_service_unavailable' })
-    }
-    await command(input.monpmPath, ['reload', '-config', cfg])
-    await command(input.monpmPath, ['start', app, '-config', cfg])
+    const bootService = await startBootService(cfg, env)
+    await command(input.monpmPath, ['reload', '-config', cfg], env)
+    await command(input.monpmPath, ['start', app, '-config', cfg], env)
     emit({ event: 'started', address: input.publicAddress, bootService })
-    return { cfg, bootService, backup: previous ? backup : undefined }
+    return { cfg, env, bootService, backup: previous ? backup : undefined }
   } finally {
     // Only remove the exact temporary directory created by this invocation.
     for (const name of ['host.mjs', 'config.json', 'setup.json']) await fs.unlink(path.join(stage, name)).catch(error => { if (error.code !== 'ENOENT') throw error })
     await fs.rmdir(stage)
   }
 }
-async function registeredHost(cfg) {
+async function registeredHost(cfg, env) {
   for (let attempt = 0; attempt < 40; attempt++) {
-    const text = await command(input.monpmPath, ['logs', app, '-config', cfg, '-stream', 'stdout', '-tail', '80'])
+    const text = await command(input.monpmPath, ['logs', app, '-config', cfg, '-stream', 'stdout', '-tail', '80'], env)
     let result
     for (const line of text.split('\n')) {
       try {
@@ -186,8 +192,8 @@ try {
     const installed = await installHostRuntime(root, input.runtime)
     input.nodePath = installed.node; input.monpmPath = installed.monpm
     input.privateLibraryPath = input.runtime.usePrivateLibraries ? installed.libraryPath : undefined
-    const { cfg, bootService, backup } = await install(root, markerPath)
-    const ready = await registeredHost(cfg)
+    const { cfg, env, bootService, backup } = await install(root, markerPath)
+    const ready = await registeredHost(cfg, env)
     if (backup) {
       for (const name of ['eden-shared-host.mjs', 'shared-host.monpm.json', 'host-setup.json'])
         await fs.unlink(path.join(backup, name)).catch(error => { if (error.code !== 'ENOENT') throw error })

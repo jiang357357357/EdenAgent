@@ -56,8 +56,8 @@ const peer: ProcessPeer = new ProcessPeer(send, async (method, args): Promise<un
   if (!runtime) throw new Error('Runtime process is not initialized')
   switch (method) {
     case 'prompt': return events.run(() => runtime!.prompt(args[0] as string, args[1] as Parameters<EdenRuntime['prompt']>[1]))
-    case 'steer': return runtime.steer(args[0] as string, args[1] as Parameters<EdenRuntime['steer']>[1])
-    case 'followUp': return runtime.followUp(args[0] as string, args[1] as Parameters<EdenRuntime['followUp']>[1])
+    case 'steer': return runtime.steer(args[0] as string, args[1] as Parameters<EdenRuntime['steer']>[1], args[2] as string | undefined, args[3] === true)
+    case 'followUp': return runtime.followUp(args[0] as string, args[1] as Parameters<EdenRuntime['followUp']>[1], args[2] as string | undefined)
     case 'compact': return events.run(() => runtime!.compact(args[0] as string | undefined))
     case 'abort': textController.abort(); return runtime.abort()
     case 'completeText': return completeText({ model: configuration!.model, systemPrompt: configuration!.systemPrompt,

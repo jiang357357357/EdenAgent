@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { stopMonpmDaemon } from '../host/boot-service.mjs'
+import { rootServiceUnit, stopMonpmDaemon } from '../host/boot-service.mjs'
 
 test('managed daemon shutdown addresses only its exact configuration', async () => {
   const calls = []
-  await stopMonpmDaemon('/private/monpm', '/private/service.json', async (...args) => { calls.push(args) })
-  assert.deepEqual(calls, [['/private/monpm', ['daemon', 'shutdown', '-config', '/private/service.json']]])
+  const env = { HOME: '/root', XDG_CACHE_HOME: '/root/.cache', XDG_RUNTIME_DIR: '' }
+  await stopMonpmDaemon('/private/monpm', '/private/service.json', async (...args) => { calls.push(args) }, env)
+  assert.deepEqual(calls, [['/private/monpm', ['daemon', 'shutdown', '-config', '/private/service.json'], env]])
+})
+test('systemd root unit uses an absolute working directory and the same MonPM environment as the installer', () => {
+  const env = { HOME: '/root', XDG_CACHE_HOME: '/root/.cache', XDG_RUNTIME_DIR: '' }
+  const { contents } = rootServiceUnit('/root/Shared $ workspace/monpm', '/root/Shared $ workspace/shared-host.monpm.json', env)
+  assert.ok(contents.includes('WorkingDirectory=/root/Shared $ workspace\n'))
+  assert.ok(contents.includes('ExecStart="/root/Shared $ workspace/monpm" daemon -config "/root/Shared $$ workspace/shared-host.monpm.json"\n'))
+  assert.ok(contents.includes('Environment="HOME=/root" "XDG_CACHE_HOME=/root/.cache"\nUnsetEnvironment=XDG_RUNTIME_DIR\n'))
 })
 for (const reason of ['no such file or directory', 'connection refused']) {
   test(`first installation can register a boot service when daemon IPC reports ${reason}`, async () => {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { connectBrowser,until } from './browser-cdp.mjs'
 
-export async function pluginNativeBrowser(profile,url) {
+export async function pluginNativeBrowser(profile,url,{offscreen=false}={}) {
   await mkdir(profile,{recursive:true})
   const require=createRequire(import.meta.url),electron=require('electron')
   const source=fileURLToPath(new URL('../../frontend/desktop/src/',import.meta.url))
@@ -16,7 +16,8 @@ export async function pluginNativeBrowser(profile,url) {
     const{createWebAppLoader}=require(${JSON.stringify(path.join(source,'windows/web-app-loader.cjs'))});
     const{isInternalAppUrl,isSupportedExternalUrl}=require(${JSON.stringify(path.join(source,'protocols/navigation-policy.cjs'))});
     app.whenReady().then(async()=>{
-      const window=new BrowserWindow({show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
+      const window=new BrowserWindow({show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true${offscreen?',offscreen:true,backgroundThrottling:false':''}}});
+      ${offscreen?'window.webContents.setFrameRate(60);':''}
       const setOpen=window.webContents.setWindowOpenHandler.bind(window.webContents);
       // Visibility only: use the production policy, preload and navigation guards unchanged.
       window.webContents.setWindowOpenHandler=handler=>setOpen(details=>{const result=handler(details);return result.action==='allow'?{...result,overrideBrowserWindowOptions:{...result.overrideBrowserWindowOptions,show:false}}:result});

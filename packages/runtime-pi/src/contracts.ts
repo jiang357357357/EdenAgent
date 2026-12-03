@@ -85,8 +85,8 @@ export interface RuntimeOptions {
 export interface EdenRuntime {
   dispose?(): Promise<void>
   prompt(text: string, images?: readonly RuntimeImage[]): Promise<JsonValue>
-  steer(text: string, images?: readonly RuntimeImage[]): Promise<void>
-  followUp(text: string, images?: readonly RuntimeImage[]): Promise<void>
+  steer(text: string, images?: readonly RuntimeImage[], inputId?: string, afterSentence?: boolean): Promise<void>
+  followUp(text: string, images?: readonly RuntimeImage[], inputId?: string): Promise<void>
   abort(): Promise<void>
   waitForIdle(): Promise<void>
   compact(instructions?: string): Promise<JsonValue>

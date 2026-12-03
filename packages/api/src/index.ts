@@ -7,7 +7,7 @@ export { runtimeOriginSchema, durableEventSchema, runtimeCheckpointSchema } from
 export type { RuntimeOrigin, DurableEvent, RuntimeCheckpoint } from './runtime.ts'
 export { protocolVersion, websocketProtocol, tokenProtocolPrefix, isRpcRecoveryMethod, rpcRequestSchema, initializeSchema,
   sessionIdSchema, sessionCreateSchema, sessionListSchema, turnStartSchema, eventListSchema } from './rpc.ts'
-export { sessionTitleSchema, sessionParticipantsSchema, messageListSchema, sessionCompactSchema, turnQueueSchema } from './rpc.ts'
+export { sessionTitleSchema, sessionParticipantsSchema, messageListSchema, sessionCompactSchema, turnQueueSchema, turnSteerSchema } from './rpc.ts'
 export { workspaceSwitchSchema, workspacePathSchema } from './rpc.ts'
 export { pluginDraftOperationSchema, pluginIdSchema, pluginVersionSchema, pluginActivationSchema, pluginDraftSchema, pluginInvokeSchema,
   pluginGrantSchema, permissionListSchema, permissionResolveSchema, pluginManageSchema } from './plugins.ts'

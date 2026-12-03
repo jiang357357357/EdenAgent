@@ -328,7 +328,7 @@ export interface RpcMethodMap {
   "session.delete": { params: SessionReadParams; result: { sessionId: SessionId; deleted: boolean } }
   "session.compact": { params: SessionCompactParams; result: TurnAccepted }
   "turn.start": { params: TurnStartParams; result: TurnAccepted }
-  "turn.steer": { params: TurnQueueParams; result: TurnQueueResult }
+  "turn.steer": { params: TurnQueueParams & { expectedTurnId?: TurnId; clientUserMessageId?: string }; result: TurnQueueResult }
   "turn.follow_up": { params: TurnQueueParams; result: TurnQueueResult }
   "turn.cancel": { params: SessionReadParams; result: { sessionId: SessionId; cancellationRequested: boolean } }
   "event.list": { params: EventListParams; result: EventPage }

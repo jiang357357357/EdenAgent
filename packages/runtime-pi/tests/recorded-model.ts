@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import type { JsonValue, RuntimeCheckpoint } from '@eden/api'
 import type { RuntimeOptions } from '../src/index.ts'
 
-export type RecordedReply = { text: string; thinking?: string } | { tool: string; input: Record<string, unknown>; text?: string; thinking?: string } | { wait: true } |
+export type RecordedReply = { text: string; thinking?: string } | { tool: string; input: Record<string, unknown>; text?: string; thinking?: string } | { wait: true; tool?: string } |
   { error: string; partial?: string } | { status: number; error: string }
 
 export async function recordedModel(replies: RecordedReply[]) {
@@ -26,10 +26,17 @@ export async function recordedModel(replies: RecordedReply[]) {
     response.writeHead(200, { 'content-type': 'text/event-stream' })
     active.add(response)
     response.on('close', () => active.delete(response))
-    if (reply && 'wait' in reply) { response.flushHeaders(); return }
     const chunk = (delta: unknown, finish_reason: string | null = null) => {
       response.write(`data: ${JSON.stringify({ id: `response-${requests.length}`, object: 'chat.completion.chunk',
         created: 1, model: 'recorded', choices: [{ index: 0, delta, finish_reason }] })}\n\n`)
+    }
+    if (reply && 'wait' in reply) {
+      if (reply.tool) {
+        chunk({ role: 'assistant' })
+        chunk({ tool_calls: [{ index: 0, id: 'unconfirmed-call', type: 'function', function: { name: reply.tool, arguments: '{}' } }] })
+      }
+      response.flushHeaders()
+      return
     }
     chunk({ role: 'assistant' })
     if (reply && 'error' in reply) {
