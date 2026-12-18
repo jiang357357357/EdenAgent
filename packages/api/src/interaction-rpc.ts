@@ -31,6 +31,16 @@ const workspaceDirectorySchema = z.object({ root: z.string(), path: z.string(), 
 const workspaceFileSchema = z.object({
   name: z.string(), path: z.string(), size: z.number().int().nonnegative(), binary: z.boolean(),
   truncated: z.boolean(), content: z.string(), sha256: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
+  utf8Bom: z.boolean().optional(),
+  requiresConfirmation: z.literal(true).optional(),
+})
+const workspaceRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/)
+const workspaceOffsetSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+const workspacePageParams = workspacePathSchema.extend({ offset: workspaceOffsetSchema, revision: workspaceRevisionSchema.optional() })
+  .refine(value => value.offset === 0 || value.revision !== undefined, { message: 'A later file page requires the original revision' })
+const workspacePageSchema = z.object({
+  content: z.string(), binary: z.boolean(), offset: workspaceOffsetSchema, nextOffset: workspaceOffsetSchema.nullable(),
+  size: workspaceOffsetSchema, revision: workspaceRevisionSchema,
 })
 export const interactionRpcMethods = {
   'command.execution.get': { params: z.object({}).strict(), result: commandExecutionInfoSchema },
@@ -49,5 +59,12 @@ export const interactionRpcMethods = {
   'workspace.switch': { params: workspaceSwitchSchema, result: workspaceSelectionSchema },
   'workspace.useDefault': { params: sessionIdSchema, result: workspaceSelectionSchema },
   'workspace.list': { params: workspacePathSchema, result: workspaceDirectorySchema },
-  'workspace.read': { params: workspacePathSchema, result: workspaceFileSchema },
+  'workspace.resolveLink': { params: workspacePathSchema, result: z.object({
+    root: z.string(), path: z.string(), name: z.string(), type: z.enum(['file', 'directory']),
+    binary: z.boolean(), size: z.number().int().nonnegative().nullable(),
+  }) },
+  'workspace.read': { params: workspacePathSchema.extend({ promptIfLarge: z.literal(true).optional() }), result: workspaceFileSchema },
+  'workspace.read.page': { params: workspacePageParams, result: workspacePageSchema },
+  'workspace.save': { params: workspacePathSchema.extend({ content: z.string().max(1024 * 1024), revision: workspaceRevisionSchema }),
+    result: z.object({ revision: workspaceRevisionSchema }) },
 } as const

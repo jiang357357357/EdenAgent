@@ -14,7 +14,7 @@ test('maintenance previews without changing data, rejects stale evidence and mer
   t.after(() => { db.close(); rmSync(root, { recursive: true, force: true }) })
   db.connection.prepare("INSERT INTO realm_meta VALUES('account_key',?)").run('["http://fixture.invalid/","2"]')
   for (let i = 0; i < 7; i++) {
-    const session = sessions.create('synthetic', [{ assistantId: 4, characterId: 4 }], {}, { purpose: 'self_awake', sourceChannel: 'internal' })
+    const session = sessions.create('synthetic', [{ actorId: 4, characterId: 4 }], {}, { purpose: 'self_awake', sourceChannel: 'internal' })
     jobs.schedule({ kind: 'self_awake', sessionId: session.id, dueAt: Date.now() + 60000 + i, key: `fixture-${i}`, payload: { prompt: `事项 ${i}` }, causationId: '', depth: 0 })
   }
   const plan = consolidateSelfAwake({ filename })

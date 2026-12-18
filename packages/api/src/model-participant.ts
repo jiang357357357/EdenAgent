@@ -17,7 +17,7 @@ export function modelCharacterProfile(value: unknown): JsonValue {
 
 export function modelParticipant(value: unknown): JsonValue {
   const participant = object(value), profile = object(participant.profile)
-  const identity = Object.fromEntries(['assistantId', 'assistantName', 'characterId', 'characterName', 'signature', 'position']
+  const identity = Object.fromEntries(['actorId', 'actorName', 'characterId', 'characterName', 'signature', 'position']
     .filter(key => ['string', 'number'].includes(typeof participant[key])).map(key => [key, participant[key]!]))
   const projected = object(modelCharacterProfile(profile))
   if (profile.character && typeof profile.character === 'object' && !Array.isArray(profile.character)) projected.character = modelCharacterProfile(profile.character)

@@ -6,7 +6,7 @@ import { subagentSchema } from './schema/subagent.ts'
 import { legacySchema } from './schema/legacy.ts'
 import { channelSchema } from './schema/channel.ts'
 import { selfAwakeActivationSchema } from './schema/self-awake-activation.ts'
-import { sessionModelHeadsSchema } from './schema/session-model-heads.ts'
+import { sessionModelHeadsSchema, actorIdentitySchema } from './schema/session-model-heads.ts'
 import { selfAwakeSessionSchema } from './schema/self-awake-session.ts'
 import { sessionWorkspacesSchema } from './schema/session-workspaces.ts'
 import { monDeliverySchema } from './schema/mon-delivery.ts'
@@ -30,6 +30,7 @@ import { directorMessageIndexSchema } from './schema/director-message-index.ts'
 import { streamRetentionSchema } from './schema/stream-retention.ts'
 import { eventContentSchema } from './schema/event-content.ts'
 import { checkpointEntriesSchema } from './schema/checkpoint-entries.ts'
+import { projectsSchema } from './schema/projects.ts'
 
 export const migrations: readonly string[] = [
   sessionSchema[1],
@@ -185,6 +186,8 @@ export const migrations: readonly string[] = [
   streamRetentionSchema,
   eventContentSchema,
   checkpointEntriesSchema,
+  projectsSchema,
+  actorIdentitySchema,
 ]
 
 export const databaseSchemaVersion = migrations.length

@@ -95,7 +95,7 @@ export async function artifactHost(entry, root, dataRoot, { origin = 'local', co
 }
 
 export async function artifactClient(host, { origin = 'local', coreToken } = {}) {
-  const socket = new WebSocket(`ws://127.0.0.1:${host.port}/rpc`, ['eden-agent-rpc-v2', `eden-agent-token.${capabilityToken}`])
+  const socket = new WebSocket(`ws://127.0.0.1:${host.port}/rpc`, ['eden-agent-rpc-v3', `eden-agent-token.${capabilityToken}`])
   await once(socket, 'open')
   let nextId = 0
   const rpc = (method, params = {}) => new Promise((resolve, reject) => {
@@ -116,7 +116,7 @@ export async function artifactClient(host, { origin = 'local', coreToken } = {})
     socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
   })
   try {
-    await rpc('initialize', { protocolVersion: 2, runtimeOrigin: origin, clientName: 'artifact-recovery',
+    await rpc('initialize', { protocolVersion: 3, runtimeOrigin: origin, clientName: 'artifact-recovery',
       clientVersion: '1', capabilities: [], ...(coreToken ? { coreToken } : {}) })
   } catch (error) { socket.terminate(); throw error }
   return { rpc, close: () => socket.terminate() }

@@ -54,8 +54,8 @@ function repackCheckpoints(database: EdenDatabase, sessionId: string, repairConf
   const db = database.connection
   const storage = new CheckpointStorage(database)
   const main = db.prepare('SELECT checkpoint_json,updated_at FROM runtime_checkpoints WHERE session_id=?').get(sessionId)
-  const actors = db.prepare('SELECT assistant_id FROM actor_checkpoints WHERE session_id=?').all(sessionId)
-  const readActor = db.prepare('SELECT checkpoint_json,updated_at FROM actor_checkpoints WHERE session_id=? AND assistant_id=?')
+  const actors = db.prepare('SELECT actor_id FROM actor_checkpoints WHERE session_id=?').all(sessionId)
+  const readActor = db.prepare('SELECT checkpoint_json,updated_at FROM actor_checkpoints WHERE session_id=? AND actor_id=?')
   let repaired = 0
   const write = (row: NonNullable<typeof main>, actorId?: string) => database.transaction(() => {
     const original = storage.decode(sessionId, String(row.checkpoint_json), actorId)
@@ -64,7 +64,7 @@ function repackCheckpoints(database: EdenDatabase, sessionId: string, repairConf
     storage.write(checkpoint, actorId, Number(row.updated_at))
   })
   if (main) write(main)
-  for (const row of actors) write(readActor.get(sessionId, row.assistant_id!)!, String(row.assistant_id))
+  for (const row of actors) write(readActor.get(sessionId, row.actor_id!)!, String(row.actor_id))
   return { checkpoints: Number(Boolean(main)) + actors.length, repaired }
 }
 

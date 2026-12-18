@@ -275,7 +275,7 @@ try {
   await browser.evaluate(`(()=>{const key=Object.keys(localStorage).find(key=>key.startsWith('eden.workbench:'));const state=JSON.parse(localStorage.getItem(key));state.tabs.push({id:'page:selfAwake',kind:'page',page:'selfAwake',title:'自醒',group:'panel'});state.active.panel='page:selfAwake';localStorage.setItem(key,JSON.stringify(state));})()`)
   await browser.evaluate('window.__awaitingApplicationReload=true')
   await browser.command('Page.reload')
-  await until(()=>browser.evaluate('!window.__awaitingApplicationReload && Boolean(window.__applicationWorkbench?.tabs.some(tab=>tab.kind==="chat"))'))
+  await until(()=>browser.evaluate('!window.__awaitingApplicationReload && Boolean(window.__applicationWorkbench?.conversation)'))
   assert.equal(await browser.evaluate('window.__applicationWorkbench.tabs.some(tab=>tab.page==="selfAwake")'),false)
   assert.deepEqual(await browser.evaluate('window.__applicationWorkbench.layout'),JSON.parse(before).layout)
   checks.push('重新加载时清理旧版误存的自醒标签，同时保留原聊天分屏')

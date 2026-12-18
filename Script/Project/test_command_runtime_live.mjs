@@ -134,7 +134,7 @@ async function stop(server, signal = 'SIGTERM') {
 }
 async function begin(server, steps) {
   const id = `case${++caseNumber}`; plans.set(id, steps)
-  const session = await server.client.request('session.create', { title: id, participants: [{ assistantId: 'live-assistant', assistantName: 'Live verification', profile: { name: 'Live verification' } }] })
+  const session = await server.client.request('session.create', { title: id, participants: [{ actorId: 'live-assistant', actorName: 'Live verification', profile: { name: 'Live verification' } }] })
   const turn = await server.client.request('turn.start', { sessionId: session.id, text: `EDEN_LIVE_CASE:${id} Execute the configured verification steps.` })
   return { sessionId: session.id, turnId: turn.turnId }
 }

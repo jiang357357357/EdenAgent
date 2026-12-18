@@ -4,6 +4,15 @@ import { spawn } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 
 export interface ProcessResult { stdout: string; stderr: string; exitCode: number; outputTruncated?: boolean }
+/** No trustworthy exit code is available once the deadline has triggered termination. */
+export class ProcessTimeoutError extends Error {
+  readonly toolOutcome = 'unknown'
+  constructor(readonly timeoutMs: number, readonly stdout: string, readonly stderr: string,
+    readonly outputTruncated: boolean, message = 'Process time limit exceeded') {
+    super(message)
+    this.name = 'ProcessTimeoutError'
+  }
+}
 export interface ProcessRequest {
   env?: NodeJS.ProcessEnv
   cwd?: string
@@ -16,6 +25,27 @@ export interface ProcessRequest {
   signal?: AbortSignal
 }
 
+function captureOutput(request: ProcessRequest, stop: (reason: Error) => void) {
+  const text = { stdout: '', stderr: '' }
+  const decoders = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') }
+  let remaining = request.maxOutputBytes
+  let truncated = false
+  return {
+    collect(target: 'stdout' | 'stderr', chunk: Buffer) {
+      if (chunk.length > remaining) {
+        if (!request.truncateOutput) return stop(new Error('Process output limit exceeded'))
+        truncated = true
+      }
+      const visible = chunk.subarray(0, remaining)
+      remaining -= visible.length
+      text[target] += decoders[target].write(visible)
+    },
+    finish() {
+      return { stdout: text.stdout + decoders.stdout.end(), stderr: text.stderr + decoders.stderr.end(), truncated }
+    },
+  }
+}
+
 export function runProcess(request: ProcessRequest): Promise<ProcessResult> {
   request.signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
@@ -24,12 +54,8 @@ export function runProcess(request: ProcessRequest): Promise<ProcessResult> {
       env: request.env ?? hostProcessEnvironment(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
     })
-    let stdout = ''
-    let stderr = ''
-    const decoders = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') }
-    let bytes = 0
-    let outputTruncated = false
     let failure: Error | undefined
+    let timedOut = false
     let termination: Promise<void> | undefined
     const stop = (reason: Error) => {
       failure ??= reason
@@ -45,29 +71,27 @@ export function runProcess(request: ProcessRequest): Promise<ProcessResult> {
         catch (error) { if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) child.kill('SIGKILL') }
       }
     }
-    const timer = setTimeout(() => stop(new Error('Process time limit exceeded')), request.timeoutMs)
+    const timer = setTimeout(() => {
+      if (failure) return
+      timedOut = true
+      stop(new Error('Process time limit exceeded'))
+    }, request.timeoutMs)
     const abort = () => stop(new Error('Process cancelled'))
     request.signal?.addEventListener('abort', abort, { once: true })
     if (request.signal?.aborted) abort()
-    const collect = (target: 'stdout' | 'stderr', chunk: Buffer) => {
-      bytes += chunk.byteLength
-      if (bytes > request.maxOutputBytes && !request.truncateOutput) { stop(new Error('Process output limit exceeded')); return }
-      const remaining = Math.max(0, request.maxOutputBytes - (bytes - chunk.byteLength))
-      const visible = chunk.subarray(0, remaining)
-      if (visible.length < chunk.length) outputTruncated = true
-      if (target === 'stdout') stdout += decoders.stdout.write(visible)
-      else stderr += decoders.stderr.write(visible)
-    }
-    child.stdout.on('data', (chunk: Buffer) => collect('stdout', chunk))
-    child.stderr.on('data', (chunk: Buffer) => collect('stderr', chunk))
+    const capture = captureOutput(request, stop)
+    child.stdout.on('data', (chunk: Buffer) => capture.collect('stdout', chunk))
+    child.stderr.on('data', (chunk: Buffer) => capture.collect('stderr', chunk))
     child.stdin.on('error', error => { if (!('code' in error && error.code === 'EPIPE')) stop(error) })
     child.on('error', error => { failure ??= error })
     child.once('close', async code => {
       clearTimeout(timer)
       request.signal?.removeEventListener('abort', abort)
       await termination
-      if (failure) reject(Object.assign(failure, { toolOutcome: child.pid ? 'unknown' : 'failed' }))
-      else resolve({ stdout: stdout + decoders.stdout.end(), stderr: stderr + decoders.stderr.end(), exitCode: code ?? -1,
+      const { stdout, stderr, truncated: outputTruncated } = capture.finish()
+      if (timedOut) reject(new ProcessTimeoutError(request.timeoutMs, stdout, stderr, outputTruncated, failure?.message))
+      else if (failure) reject(Object.assign(failure, { toolOutcome: child.pid ? 'unknown' : 'failed' }))
+      else resolve({ stdout, stderr, exitCode: code ?? -1,
         ...(outputTruncated ? { outputTruncated: true } : {}) })
     })
     child.stdin.end(request.input)

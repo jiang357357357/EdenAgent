@@ -50,7 +50,7 @@ export type SessionEnvironment = { timezone: string, locale: string, location: S
 
 export type SessionCreateParams = { title: string, participants: Array<SessionParticipant>, environment?: SessionEnvironment | null, };
 
-export type SessionParticipant = { assistantId: JsonValue, assistantName: string, characterId?: JsonValue | null, characterName: string, signature: string, avatarUrl: string, standingImageUrl: string, ttsConfigId?: bigint | null, sttConfigId?: bigint | null, position: bigint, profile?: JsonValue | null, };
+export type SessionParticipant = { actorId: JsonValue, actorName: string, characterId?: JsonValue | null, characterName: string, signature: string, avatarUrl: string, standingImageUrl: string, ttsConfigId?: bigint | null, sttConfigId?: bigint | null, position: bigint, profile?: JsonValue | null, };
 
 export type SessionParticipantsParams = { sessionId: SessionId, participants: Array<SessionParticipant>, };
 
@@ -282,7 +282,7 @@ export type ToolInfo = { name: string, label: string, description: string, param
 
 export type SelfAwakeListParams = { page: number, pageSize: number, query?: string | null, };
 
-export type SelfAwakeDiaryInfo = { id: string, runId: string, sessionId: SessionId, assistantId: string, characterId: string, title: string, content: string, mood: string, metadata: JsonValue, createdAt: bigint, };
+export type SelfAwakeDiaryInfo = { id: string, runId: string, sessionId: SessionId, actorId: string, characterId: string, title: string, content: string, mood: string, metadata: JsonValue, createdAt: bigint, };
 
 export type SelfAwakeRunInfo = { id: string, jobId: string, sessionId: SessionId, schemaVersion: string, eventId: string, status: string, request: JsonValue, decision?: JsonValue | null, authorSnapshot: JsonValue, attempts: bigint, lastError?: string | null, startedAt?: bigint | null, completedAt?: bigint | null, createdAt: bigint, updatedAt: bigint, diaries: Array<SelfAwakeDiaryInfo>, };
 
@@ -296,11 +296,11 @@ export type SelfAwakeExecutionInfo = { path: string, record: JsonValue, };
 
 export type DirectorListParams = { sessionId: SessionId, };
 
-export type DirectorBeatInfo = { assistantID: JsonValue, intent: string, speechAct: string, addressTo: string, replyToBeat?: number | null, };
+export type DirectorBeatInfo = { actorId: JsonValue, intent: string, speechAct: string, addressTo: string, replyToBeat?: number | null, };
 
 export type DirectorSceneInfo = { domain: string, interactionType: string, confidence: number, summary: string, };
 
-export type DirectorExecutionInfo = { mode: string, leadAssistantID?: JsonValue | null, toolOwnerAssistantID?: JsonValue | null, observationStrategy: string, };
+export type DirectorExecutionInfo = { mode: string, leadActorId?: JsonValue | null, toolOwnerActorId?: JsonValue | null, observationStrategy: string, };
 
 export type DirectorRunStatus = "planned" | "running" | "completed" | "failed";
 

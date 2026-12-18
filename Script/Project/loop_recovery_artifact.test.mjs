@@ -46,7 +46,7 @@ test('compiled Mon RPC stops voice/projection loops, renews its owner token and 
     if (url === '/media/fixture.wav') { response.writeHead(200, { 'content-type': 'audio/wav' }).end(Buffer.from('RIFFfixtureaudio')); return }
     const entity = { id: 1, ai_model: 'recorded', ai_name: 'Fixture model', vendor: 'recorded', status: 'active',
       api_key: 'fixture-only', api_endpoint: `http://127.0.0.1:${model.address().port}/v1`, default_params: { context_window: 32000, max_tokens: 1024 } }
-    json(url.startsWith('/api/assistants/') ? { id: 1, name: 'Fixture actor', character: { id: 11, name: 'Fixture character', ai_talk_entity_id: 1 } }
+    json(url.startsWith('/api/agent/characters/') ? { id: 1, name: 'Fixture actor', character: { id: 1, name: 'Fixture character', ai_talk_entity_id: 1 } }
       : url === '/api/agent/settings/my/' ? { default_model: '1' } : url === '/api/core/vendors/ai/' ? { vendors: {} }
       : url === '/api/ai/entities/' ? [entity] : entity)
   })
@@ -65,7 +65,7 @@ test('compiled Mon RPC stops voice/projection loops, renews its owner token and 
     db = new DatabaseSync(path.join(data, 'accounts', directory, 'storage', 'eden-agent.db'))
   }
   await open()
-  const session = await client.rpc('session.create', { title: 'Fixture loop recovery', participants: [{ assistantId: 1 }] })
+  const session = await client.rpc('session.create', { title: 'Fixture loop recovery', participants: [{ actorId: 1 }] })
   await client.rpc('model.catalog', { sessionId: session.id, coreBaseUrl: coreUrl, coreToken: 'fixture-browser' })
   db.prepare('UPDATE mon_connections SET core_token=? WHERE session_id=?').run('expired-service-fixture', session.id)
   db.prepare('UPDATE mon_service_credentials SET enabled=1 WHERE session_id=?').run(session.id)
@@ -88,7 +88,7 @@ test('compiled Mon RPC stops voice/projection loops, renews its owner token and 
   await assert.rejects(client.rpc('voice.tts.synthesize', unknown), error => error.data.outcome === 'unknown' && error.data.retryable === false)
   await assert.rejects(client.rpc('voice.tts.synthesize', { ...unknown, segmentGroupId: 'unknown-rewrite' }), /自动语音已暂停/)
   assert.equal(speechCalls, 3)
-  const other = await client.rpc('session.create', { title: 'Rejected projection', participants: [{ assistantId: 1 }] }); blockedSession = other.id
+  const other = await client.rpc('session.create', { title: 'Rejected projection', participants: [{ actorId: 1 }] }); blockedSession = other.id
   await client.rpc('model.catalog', { sessionId: other.id, coreBaseUrl: coreUrl, coreToken: 'fixture-browser' })
   await assert.rejects(client.rpc('voice.tts.synthesize', { ...speech, sessionId: other.id }), /not enabled/)
   await waitFor(() => db.prepare('SELECT retry_at FROM mon_sync_progress WHERE session_id=?').get(other.id)?.retry_at === -1)

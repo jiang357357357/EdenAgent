@@ -45,7 +45,7 @@ const identity = { secret: config.env.MON_SERVICE_SHARED_SECRET, userId: config.
 const signal = AbortSignal.timeout(30000)
 const token = await acquireMonServiceToken(identity, signal)
 const client = new MonClient(identity.coreBaseUrl, token)
-const assistant = await client.get('/api/assistants/current/', signal)
+const assistant = await client.get('/api/agent/characters/current/', signal)
 const entity = await client.get(`/api/ai/entities/${assistant.character.ai_talk_entity_id}/`, signal)
 if (entity.ai_model !== probes[0].body.model) throw new Error('Current model differs from recorded model')
 const endpoint = entity.api_endpoint.replace(/\/$/, '') + '/chat/completions'

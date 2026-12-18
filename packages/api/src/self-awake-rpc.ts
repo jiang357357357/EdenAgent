@@ -9,7 +9,7 @@ export const selfAwakeRunInfoSchema = z.object({
   id: z.string().uuid(), jobId: z.string().uuid(), sessionId: z.string().uuid(), schemaVersion: z.literal('self-awake.v1'), eventId: z.string(),
   status: z.string(), diaryCleared: z.boolean().optional(), request: jsonValue, decision: jsonValue, authorSnapshot: jsonValue, attempts: z.number().int(), lastError: z.string().nullable(),
   startedAt: z.number().int().nullable(), completedAt: z.number().int().nullable(), createdAt: z.number().int(), updatedAt: z.number().int(),
-  diaries: z.array(z.object({ id: z.string().uuid(), runId: z.string().uuid(), sessionId: z.string().uuid(), assistantId: z.string(), characterId: z.string(),
+  diaries: z.array(z.object({ id: z.string().uuid(), runId: z.string().uuid(), sessionId: z.string().uuid(), actorId: z.string(), characterId: z.string(),
     title: z.string(), content: z.string(), mood: z.string(), metadata: jsonValue, createdAt: z.number().int() })),
 })
 export type SelfAwakeRunInfo = z.infer<typeof selfAwakeRunInfoSchema>

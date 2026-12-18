@@ -41,6 +41,11 @@ async function frameEval(expression) {
 try {
   await promisify(execFile)(process.execPath, [fileURLToPath(new URL('../Project/create_extension.mjs', import.meta.url)), source, 'platform-browser'])
   const document = JSON.parse(await readFile(path.join(source, 'ui.json'), 'utf8'))
+  await mkdir(path.join(source, 'icons'))
+  await writeFile(path.join(source, 'icons/page.svg'), '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 12 L12 2 L22 12 L12 22 Z"/></svg>')
+  await writeFile(path.join(source, 'icons/count.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
+  document.views[0].icon = 'icons/page.svg'
+  document.contributes.menus.find(menu => menu.location === 'toolbar').icon = 'icons/count.png'
   document.capabilities = { ...document.capabilities, documents: true, tools: ['create_memo', 'list_memos_page'] }
   document.views.push({ id: 'editor', title: '扩展文本编辑器', slot: 'page', renderer: 'editor', entry: 'editor.html', filePatterns: ['*.txt'] })
   for (const [id, title] of [['environment', '检查执行环境'], ['note', '创建真实备忘'], ['hang', '阻塞扩展宿主'], ['tree', '打开数据树']]) {
@@ -77,7 +82,7 @@ try {
   }
   await start(); browser = await isolatedBrowser(path.join(root, 'browser'))
   async function navigate() {
-    await browser.command('Page.navigate', { url: web.url }); await until(() => browser.evaluate('typeof window.__call === "function"'))
+    await browser.command('Page.navigate', { url: web.url }); await until(() => browser.evaluate('typeof window.__call === "function"'), 90_000)
     await browser.evaluate(`window.__disposed=0;window.__lifecycleChannel=new BroadcastChannel(${JSON.stringify(lifecycleChannel)});window.__lifecycleChannel.onmessage=()=>window.__disposed++;`)
   }
   await navigate()
@@ -105,6 +110,9 @@ try {
       requestId: crypto.randomUUID(), action: 'extension.state', input: { namespace, scope: 'global', key } })
   }
   await click('我的扩展：检查执行环境')
+  await until(() => browser.evaluate(`document.querySelector('[aria-label="我的扩展：增加计数"] img')?.naturalWidth === 1`))
+  assert.ok(await browser.evaluate(`document.querySelector('[aria-label="我的扩展：检查执行环境"] svg.lucide-calculator') !== null`))
+  assert.ok(await browser.evaluate(`getComputedStyle(document.querySelector('[aria-label="我的扩展：打开扩展"] i')).maskImage.includes('data:image/svg+xml;base64,')`))
   await until(async () => (await state('environment')).value?.worker === true)
   checks.push('扩展逻辑真实运行于没有主页面 DOM 的 Worker')
   await click('我的扩展：增加计数'); await until(async () => (await state('count')).value === 1)
@@ -114,6 +122,8 @@ try {
   await browser.command('Input.dispatchKeyEvent', { type: 'keyUp', modifiers: 3, key: 'e', code: 'KeyE' })
   await until(() => frameEval('document.querySelector("#value")?.textContent.includes("1")'))
   checks.push('扩展快捷键打开独立页面并读取真实存储')
+  assert.ok(await browser.evaluate(`getComputedStyle(document.querySelector('.workbench-tab i.extension-icon')).maskImage.includes('data:image/svg+xml;base64,')`))
+  checks.push('包默认 Lucide 图标、入口 PNG 与活动栏和标签页的主题 SVG 均已显示')
   assert.equal(await browser.evaluate(`(()=>{try{document.querySelector('iframe').contentWindow.document.body;return false}catch{return true}})()`), true)
   checks.push('扩展页面不能读取父工作台 DOM')
   await frameEval('document.querySelector("#increment").click()')
@@ -131,12 +141,12 @@ try {
   await until(async () => (await text()).includes('已保存计数：2'))
   checks.push('原生树形视图从后端存储提供数据')
   await palette('打开扩展设置')
-  assert.equal(await browser.evaluate('document.querySelector("[aria-label=扩展设置]").matches(":modal")'), false)
   await until(() => browser.evaluate('Boolean(document.querySelector("[aria-label=问候语]:not(:disabled)"))'))
+  assert.equal(await browser.evaluate('document.querySelector("[aria-label=关闭扩展设置]").closest("dialog").matches(":modal")'), false)
   await browser.evaluate(`(()=>{const input=document.querySelector('[aria-label=问候语]');input.value='设置已更新';input.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));})()`)
   await until(async () => (await state('greeting', 'configuration')).value === '设置已更新')
-  await until(() => browser.evaluate('!document.querySelector("[aria-label=扩展设置]").textContent.includes("正在读写")'))
-  await browser.evaluate('document.querySelector("[aria-label=扩展设置] header button").click()')
+  await until(() => browser.evaluate('!document.querySelector("[aria-label=关闭扩展设置]").closest("dialog").textContent.includes("正在读写")'))
+  await click('关闭扩展设置')
   await click('我的扩展：打开扩展')
   await frameEval('document.querySelector("#increment").click()')
   await until(() => frameEval('document.querySelector("#value")?.textContent.includes("设置已更新")'))
@@ -171,11 +181,11 @@ try {
   await click('阻塞扩展宿主 · 取消')
   await until(async () => (await call('plugin.ui.list', {})).modules.length > 0)
   await palette('查看扩展诊断')
-  await until(async () => (await text()).includes('扩展未响应取消'))
+  await until(() => browser.evaluate('Boolean(document.querySelector("[aria-label=关闭扩展诊断]")?.closest("dialog[open]")?.textContent.includes("扩展未响应取消"))'))
   checks.push('扩展死循环不阻塞工作台，取消后终止 Worker 并报告故障')
   await click('重启扩展宿主')
   await until(async () => (await text()).includes('执行状态：ready'))
-  await browser.evaluate('document.querySelector("[aria-label=扩展诊断] header button").click()')
+  await click('关闭扩展诊断')
   await click('我的扩展：增加计数'); await until(async () => (await state('count')).value === 4)
   assert.equal((await text()).includes('Error: 扩展操作已取消'), false)
   checks.push('手动恢复扩展宿主，保留数据且不重放原操作')

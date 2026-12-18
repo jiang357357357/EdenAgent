@@ -8,14 +8,14 @@ try { await access(root); throw new Error('Output directory already exists; refu
 catch (error) { if (error.code !== 'ENOENT') throw error }
 await mkdir(root, { recursive: true })
 const files = {
-  'plugin.json': JSON.stringify({ schemaVersion: 1, id, name: '我的扩展', description: 'Eden 扩展 API 2 示例', version: '1.0.0',
+  'plugin.json': JSON.stringify({ schemaVersion: 1, id, name: '我的扩展', description: 'Eden 扩展 API 2 示例', version: '1.0.0', icon: 'lucide:calculator',
     components: { ui: [{ id: 'main', entry: 'ui.json', enabledByDefault: true }] } }, null, 2),
   'ui.json': JSON.stringify({ schemaVersion: 1, type: 'module', apiVersion: 2, entry: 'extension.js',
     activationEvents: ['onCommand', 'onView'], capabilities: { sessionRead: true, sessionSend: false, tools: [] },
     views: [{ id: 'main', title: '我的扩展', slot: 'page', renderer: 'webview', entry: 'view.html' },
-      { id: 'items', title: '扩展数据', slot: 'sidebar_panel', renderer: 'tree' }],
+      { id: 'items', title: '扩展数据', icon: 'lucide:database', slot: 'sidebar_panel', renderer: 'tree' }],
     contributes: { commands: [{ id: 'open', title: '打开扩展' }, { id: 'increment', title: '增加计数', when: { sessionAvailable: true } }],
-      menus: [{ location: 'activity', command: 'open' }, { location: 'toolbar', command: 'increment' }],
+      menus: [{ location: 'activity', command: 'open', view: 'main' }, { location: 'toolbar', command: 'increment', icon: 'lucide:plus' }],
       keybindings: [{ command: 'open', key: 'Ctrl+Alt+E' }], statusBar: [{ id: 'counter', text: '扩展计数', command: 'open' }],
       configuration: { greeting: { title: '问候语', type: 'string', default: '你好，老师' } } } }, null, 2),
   'extension.js': `export function activate(api) {

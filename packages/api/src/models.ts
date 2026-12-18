@@ -23,7 +23,7 @@ export const modelReadSchema = z.object({ sessionId: z.string().uuid().nullish()
 export const modelCatalogSchema = modelReadSchema.extend({ coreBaseUrl: modelEndpointSchema, coreToken: z.string().trim().min(1).max(8192) })
 export const modelSelectionTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('director') }).strict(),
-  z.object({ kind: z.literal('actor'), assistantId: z.union([z.string().min(1).max(200), z.number().int().safe()]) }).strict(),
+  z.object({ kind: z.literal('actor'), actorId: z.union([z.string().min(1).max(200), z.number().int().safe()]) }).strict(),
 ])
 export type ModelSelectionTarget = z.infer<typeof modelSelectionTargetSchema>
 export const modelSelectSchema = modelCatalogSchema.extend({ aiEntityId: z.union([z.string().min(1).max(200), z.number().int().safe()]), target: modelSelectionTargetSchema.optional() })

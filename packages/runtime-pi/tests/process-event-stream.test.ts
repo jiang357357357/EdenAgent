@@ -105,7 +105,7 @@ test('message, actor, delta type and block changes never merge incompatible stre
   await stream.event('message_update', update('thinking more', ' more', 'thinking_delta'))
   await stream.event('message_update', update('arguments', '{', 'toolcall_delta', 1))
   await stream.event('message_update', { ...update('second'), messageId: 'second' })
-  await stream.event('message_update', { ...update('actor'), messageId: 'second', actor: { assistantID: 'other' } })
+  await stream.event('message_update', { ...update('actor'), messageId: 'second', actor: { actorId: 'other' } })
   await stream.finish()
   assert.equal(sent.length, 7)
   assert.deepEqual(sent[1], update('ab'))

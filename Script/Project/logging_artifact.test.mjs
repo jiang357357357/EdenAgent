@@ -98,7 +98,7 @@ async function health(host) {
 }
 
 async function verifyLocalRpc(host) {
-  const socket = new WebSocket(`ws://127.0.0.1:${host.port}/rpc`, ['eden-agent-rpc-v2', `eden-agent-token.${token}`])
+  const socket = new WebSocket(`ws://127.0.0.1:${host.port}/rpc`, ['eden-agent-rpc-v3', `eden-agent-token.${token}`])
   const connectionTimeout = setTimeout(() => socket.terminate(), 5000)
   let nextId = 0
   async function rpc(method, params) {
@@ -119,7 +119,7 @@ async function verifyLocalRpc(host) {
   try {
     await once(socket, 'open')
     clearTimeout(connectionTimeout)
-    await rpc('initialize', { protocolVersion: 2, runtimeOrigin: 'local', clientName: 'logging-artifact',
+    await rpc('initialize', { protocolVersion: 3, runtimeOrigin: 'local', clientName: 'logging-artifact',
       clientVersion: '1', capabilities: [] })
     assert.deepEqual(await rpc('session.list', {}), [])
   } finally { clearTimeout(connectionTimeout); socket.terminate() }

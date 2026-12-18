@@ -38,7 +38,7 @@ function diary(db: DatabaseSync, row: LegacyRow): void {
   const id = legacyUuid(row, 'id'), runId = legacyUuid(row, 'run_id'), sessionId = legacyUuid(row, 'session_id')
   const owner = db.prepare('SELECT session_id FROM self_awake_runs WHERE id=?').get(runId)
   if (!owner || owner.session_id !== sessionId) throw new Error('Legacy diary does not belong to its run session')
-  db.prepare(`INSERT INTO self_awake_diaries(id,run_id,session_id,assistant_id,character_id,title,content,mood,metadata_json,created_at)
+  db.prepare(`INSERT INTO self_awake_diaries(id,run_id,session_id,actor_id,character_id,title,content,mood,metadata_json,created_at)
     VALUES(?,?,?,?,?,?,?,?,?,?)`).run(id, runId, sessionId, legacyText(row, 'assistant_id'), legacyText(row, 'character_id'),
     legacyText(row, 'title'), legacyText(row, 'content'), legacyText(row, 'mood'), legacyJson(row, 'metadata_json'), legacyTime(row.created_at))
 }

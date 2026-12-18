@@ -7,7 +7,7 @@ export interface RuntimeTool {
   parameters: Record<string, JsonValue>
   executionMode?: 'parallel' | 'sequential'
   identity?: string
-  source?: 'builtin' | 'plugin' | 'mcp' | 'skill'
+  source?: 'builtin' | 'plugin' | 'mcp' | 'skill' | 'custom'
   /** Controls model schema/prompt presentation only; registered tools remain executable. */
   exposure?: 'direct' | 'deferred' | 'hidden'
   /** Resolved before accounting; forwarding is one logical invocation. */

@@ -47,14 +47,36 @@ API 2 在 `views[].slot` 中声明位置，`renderer` 决定该位置中的内�
 
 用 `setState/getState` 保留视图草稿，用 `setDirty/registerSave` 接入保存与关闭确认；缓存按账号工作区的文档实例和资源修订隔离。它不是持久业务数据库，浏览器强制结束或整应用退出后的数据恢复由后端存储与作者的保存逻辑承担。浮动窗口的 OS 位置和尺寸本轮不持久化。新类型只属于 API 2；API 1 继续接受原有三种 slot。
 
+## 扩展图标
+
+在 `plugin.json` 中用 `"icon": "lucide:calendar"` 指定整包默认图标。组件可在 `ui.json` 顶层覆盖默认值，单独的视图、命令和菜单也可设置 `icon`。API 1 支持包、组件和视图图标。未指定图标的扩展沿用拼图。活动栏和工具栏优先使用菜单图标，依次回退到命令、关联视图、组件、包。标签页和扩展列表使用视图图标。
+
+以下为 `ui.json` 的局部示例。活动栏关联日历页面，工具栏的新增按钮使用独立图标。
+
+```json
+{
+  "icon": "icons/logo.png",
+  "views": [{ "id": "calendar", "title": "日历", "slot": "page", "entry": "calendar.html", "icon": "icons/calendar.svg" }],
+  "contributes": {
+    "commands": [{ "id": "open", "title": "打开日历" }, { "id": "add", "title": "新建日程", "icon": "lucide:plus" }],
+    "menus": [{ "command": "open", "location": "activity", "view": "calendar" }, { "command": "add", "location": "toolbar" }]
+  }
+}
+```
+
+- 内置图标用 `lucide:名称`。通过 `manage_ui_plugins` 的 `describe` 读取 `extensions.icons.lucide`，按列表中的名称填写。
+- 自制图标使用包根目录相对路径，单个文件最多 64 KiB，每包最多 32 个不同文件，原始内容合计最多 256 KiB。无需登记到 `assets`。不接受外部网址、系统路径或数据网址。
+- SVG 使用有效 viewBox 或数字宽高。以 svg 标签开头，可用 g、path、rect、circle、ellipse、line、polyline、polygon 和直接绘图属性。工作台按透明度使用当前文字颜色。不要添加 XML 声明、注释、实体、脚本、事件、样式或外部引用。需要保留颜色时使用不超过 512 × 512 像素的非交错静态 PNG。
+- 检查包时会验证图标，文件缺失或格式不合规会阻止安装。更新图标后重新检查并安装。轮询目录只含资源摘要，前端在首次加载和版本变化时校验图标内容。
+
 ## 声明工作台贡献
 
 `contributes` 支持：
 
 | 字段 | 结构与用途 |
 | --- | --- |
-| commands | `{id,title,when?}`，注册到命令面板，必须实现对应命令 |
-| menus | `{command,location,view?,group?,order?,when?}`；位置为 toolbar、activity、view/title、view/item/context 或 editor/context |
+| commands | `{id,title,icon?,when?}`，注册到命令面板，必须实现对应命令 |
+| menus | `{command,location,view?,icon?,group?,order?,when?}`，位置为 toolbar、activity、view/title、view/item/context 或 editor/context |
 | keybindings | `{command,key,when?}`；支持 Ctrl、Cmd、CtrlCmd、Shift、Alt 与按键组合；同一命令的多个绑定均生效。页面内转发仅限本扩展组件和绑定会话，不允许页面借快捷键调用其他扩展；有保存回调时 Ctrl/Cmd+S 优先保存 |
 | statusBar | `{id,text,command?,alignment?,priority?,when?}`；文字可在调用中更新，版本切换不沿用旧文字 |
 | configuration | `{key:{type,title,description?,default,enum?}}`；支持 string、number、boolean，默认值和枚举必须匹配类型 |

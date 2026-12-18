@@ -17,8 +17,8 @@ export class MonClient {
     this.token = token.trim()
   }
 
-  async get(endpoint: string, signal?: AbortSignal): Promise<JsonValue> {
-    return this.request('GET', endpoint, undefined, signal)
+  async get(endpoint: string, signal?: AbortSignal, projection?: 'model' | 'model-catalog'): Promise<JsonValue> {
+    return this.request('GET', endpoint, undefined, signal, undefined, projection)
   }
 
   async getCollection(endpoint: string, signal?: AbortSignal): Promise<JsonValue[]> {
@@ -47,8 +47,8 @@ export class MonClient {
   }
 
   /** Caller must own authorization and a durable intent before invoking a mutation. */
-  async patch(endpoint: string, body: JsonValue, signal?: AbortSignal): Promise<JsonValue> {
-    return this.request('PATCH', endpoint, body, signal)
+  async patch(endpoint: string, body: JsonValue, signal?: AbortSignal, projection?: 'model'): Promise<JsonValue> {
+    return this.request('PATCH', endpoint, body, signal, undefined, projection)
   }
 
   async put(endpoint: string, body: JsonValue, signal?: AbortSignal): Promise<JsonValue> {
@@ -97,12 +97,14 @@ export class MonClient {
     if (url.origin !== this.base.origin || !url.pathname.startsWith(this.base.pathname) || url.username || url.password || url.hash) throw new Error('Mon API path escaped its configured base')
   }
 
-  private async request(method: string, endpoint: string, body?: JsonValue | FormData, signal?: AbortSignal, timeoutMs = 30000): Promise<JsonValue> {
+  private async request(method: string, endpoint: string, body?: JsonValue | FormData, signal?: AbortSignal, timeoutMs = 30000,
+    projection?: 'model' | 'model-catalog'): Promise<JsonValue> {
     const url = this.endpointUrl(endpoint)
     const token = await this.credentials?.token(signal) ?? this.token
     const send = (token: string) => monFetch(url, {
       method, redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
-      headers: { Authorization: `Token ${token}`, Accept: 'application/json', ...(body === undefined || body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { Authorization: `Token ${token}`, Accept: 'application/json', ...(projection ? { 'X-Eden-Projection': projection } : {}),
+        ...(body === undefined || body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }),
     })
     let response = await send(token)

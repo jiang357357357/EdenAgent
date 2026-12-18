@@ -32,7 +32,7 @@ const model = connection(), database = new EdenDatabase(':memory:', 'mon')
 const identity = { userId: '7', coreBaseUrl: 'https://synthetic.invalid', secret: 'synthetic-local-only' }
 const account = { key: accountKey(identity.coreBaseUrl, '7'), userId: '7', coreBaseUrl: identity.coreBaseUrl }
 const repository = new SessionRepository(database, 'mon')
-const session = withAccount(account, () => repository.create('Synthetic shared group cache check', [{ assistantId: 1, characterId: 2,
+const session = withAccount(account, () => repository.create('Synthetic shared group cache check', [{ actorId: 1, characterId: 2,
   profile: { character: { name: 'Alice', system_prompt: 'You are a public group helper. Answer briefly in Chinese using the public budget.' } } }],
   { sourceChannel: 'qq', channelAudience: 'qq_group', botQq: '100001', groupQq: '300001', locale: 'zh-CN', timezone: 'Asia/Shanghai' },
   { purpose: 'user_chat', sourceChannel: 'qq' }))
@@ -48,7 +48,7 @@ try {
   for (const [index, operator] of ['200001', '200002', '200001'].entries()) {
     const sequence = index + 2
     const accepted = await bridge.submit({ user_id: '7', bot_qq: '100001', group_qq: '300001', contact_qq: operator,
-      assistant_id: 1, character_id: 2, schema_version: 'qq-group-turn.v5', message_id: `live-${sequence}`,
+      character_id: 2, schema_version: 'qq-group-turn.v6', message_id: `live-${sequence}`,
       text: ['预算是多少？给一句野餐建议。', '沿用刚才的预算，留多少买水合适？', '请概括刚才两位的计划。'][index],
       context: { schema_version: 'qq-group-shared.v1', bot_qq: '100001', group_qq: '300001', operator_qq: operator,
         speaker_name: operator === '200001' ? 'A' : 'B', speaker_permission: operator === '200001' ? 'super_admin' : 'allowed',

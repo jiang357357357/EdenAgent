@@ -13,7 +13,7 @@ test('maintenance cleanup preserves request hashes and compressed stream replay 
   const db = new EdenDatabase(filename, 'mon'), sessions = new SessionRepository(db, 'mon'), accountKey = '["http://fixture.invalid/","1"]'
   t.after(async () => { db.close(); await rm(root, { recursive: true, force: true }) })
   db.connection.prepare("INSERT INTO realm_meta(key,value) VALUES('account_key',?)").run(accountKey)
-  const session = sessions.create('Synthetic cleanup', [{ assistantId: 1, characterId: 7 }])
+  const session = sessions.create('Synthetic cleanup', [{ actorId: 1, characterId: 7 }])
   const memories = new MemoryRepository(db), memory = memories.create({ scopeType: 'agent_character', scopeKey: '7' }, 'ordinary', 'fact', session.id)
   const ordinary = memories.create({ scopeType: 'agent_character', scopeKey: '7' }, '{ "unrelated": "user text" }', 'fact', session.id)
   const secret = 'cleanup-fixture-only-password'

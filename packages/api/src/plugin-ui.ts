@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { extensionIconSchema } from './extension-icons.ts'
 import { jsonValue } from './json.ts'
 import { extensionDocumentFields, extensionPath } from './extension-contributions.ts'
 
@@ -10,11 +11,13 @@ const identifier = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/)
 const relativePath = z.string().min(1).max(1024).refine(value => !/[\\:\x00-\x1f]/.test(value)
   && value.split('/').every(part => part !== '' && part !== '.' && part !== '..'), 'UI entry must be a package-relative path')
 export const pluginUiViewSchema = z.object({
+  icon: extensionIconSchema.optional(),
   id: identifier, title: z.string().min(1).max(128), slot: z.enum(pluginUiSlots),
   toolNames: z.array(z.string().min(1).max(256)).max(32).default([]),
 }).strict().refine(view => view.slot !== 'tool_card' || view.toolNames.length > 0,
   { message: 'A tool card must declare the tool names it renders' })
 export const pluginUiLegacyDocumentSchema = z.object({
+  icon: extensionIconSchema.optional(),
   schemaVersion: z.literal(1), type: z.literal('module'), apiVersion: z.literal(PLUGIN_UI_API_VERSION),
   entry: relativePath, views: z.array(pluginUiViewSchema).min(1).max(32),
   capabilities: z.object({ sessionRead: z.boolean().default(false), sessionSend: z.boolean().default(false),
@@ -23,6 +26,7 @@ export const pluginUiLegacyDocumentSchema = z.object({
 }).strict().refine(value => new Set(value.views.map(view => view.id)).size === value.views.length,
   { message: 'Duplicate UI view ID' })
 export const extensionDocumentSchema = z.object({
+  icon: extensionIconSchema.optional(),
   schemaVersion: z.literal(1), type: z.literal('module'), apiVersion: z.literal(2), entry: relativePath,
   views: z.array(z.object({ ...pluginUiViewSchema.shape, renderer: z.enum(['webview', 'tree', 'editor']).default('webview'),
     slot: z.enum(extensionUiSlots),

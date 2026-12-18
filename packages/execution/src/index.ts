@@ -1,5 +1,5 @@
 export { probeSandbox, runIsolatedModule } from './bubblewrap.ts'
-export { runProcess } from './process-runner.ts'
+export { runProcess, ProcessTimeoutError } from './process-runner.ts'
 export { runWorkspaceCommand } from './workspace-command.ts'
 export type { IsolatedModuleRequest } from './bubblewrap.ts'
 export type { ProcessResult } from './process-runner.ts'
@@ -12,6 +12,7 @@ export { launchMcpProcess } from './mcp-process.ts'
 
 export { hostCommandInfo, runHostCommand } from './host-command.ts'
 export { listWslDistributions, runWslCommand } from './wsl-command.ts'
+export { terminalEnvironmentCheck } from './environment-check.ts'
 
 export { ExternalCommandSandbox, configuredExternalCommandSandbox } from './external-command.ts'
 export { containsPath, workspaceRoot, workspaceFile } from './workspace-path.ts'

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const actorIdSchema = z.union([z.string().trim().min(1).max(200), z.number().int().safe()])
 export const directorBeatSchema = z.object({
-  assistantID: actorIdSchema, intent: z.string().max(640),
+  actorId: actorIdSchema, intent: z.string().max(640),
   speechAct: z.enum(['respond', 'react', 'support', 'challenge', 'continue', 'close']),
   addressTo: z.string().max(220), replyToBeat: z.number().int().min(0).optional(),
 }).strict()
@@ -11,8 +11,8 @@ export const directorSceneSchema = z.object({
   interactionType: z.enum(['conversation', 'task', 'mixed']), confidence: z.number().min(0).max(1), summary: z.string().max(480),
 }).strict()
 export const directorExecutionSchema = z.object({
-  mode: z.enum(['solo', 'lead_support', 'ensemble']), leadAssistantID: actorIdSchema,
-  toolOwnerAssistantID: actorIdSchema.optional(), observationStrategy: z.enum(['none', 'on_demand', 'shared', 'independent']),
+  mode: z.enum(['solo', 'lead_support', 'ensemble']), leadActorId: actorIdSchema,
+  toolOwnerActorId: actorIdSchema.optional(), observationStrategy: z.enum(['none', 'on_demand', 'shared', 'independent']),
 }).strict()
 export const directorPlanSchema = z.object({
   planID: z.string().uuid(), beats: z.array(directorBeatSchema).min(1),

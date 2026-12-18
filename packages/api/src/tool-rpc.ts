@@ -6,4 +6,4 @@ export const toolInfoSchema = z.object({
   executionMode: z.enum(['parallel', 'sequential']), exposure: z.enum(['direct', 'deferred', 'hidden']),
 })
 export type ToolInfo = z.infer<typeof toolInfoSchema>
-export const toolRpcMethods = { 'tool.list': { params: z.object({}).strict(), result: z.array(toolInfoSchema) } } as const
+export const toolRpcMethods = { 'tool.list': { params: z.object({ sessionId: z.string().uuid().optional() }).strict(), result: z.array(toolInfoSchema) } } as const

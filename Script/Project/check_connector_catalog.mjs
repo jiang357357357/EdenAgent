@@ -12,7 +12,7 @@ if (!connectorKey) {
 
 const token = (await readFile(tokenFile, "utf8")).trim()
 const url = new URL("/rpc", baseUrl.replace(/^http/, "ws"))
-const socket = new WebSocket(url, ["eden-agent-rpc-v2", `eden-agent-token.${token}`])
+const socket = new WebSocket(url, ["eden-agent-rpc-v3", `eden-agent-token.${token}`])
 const timeout = setTimeout(() => {
   console.error("connector catalog RPC timed out")
   process.exit(1)
@@ -24,7 +24,7 @@ socket.addEventListener("open", () => {
     id: 1,
     method: "initialize",
     params: {
-      protocolVersion: 2,
+      protocolVersion: 3,
       clientName: "connector-catalog-check",
       clientVersion: "1",
       capabilities: [],

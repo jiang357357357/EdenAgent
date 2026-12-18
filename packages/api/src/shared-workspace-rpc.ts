@@ -71,6 +71,12 @@ export const sharedWorkspaceRpcMethods = {
   'sharedWorkspace.sync': { params: accountScope, result: sharedWorkspaceStatusSchema },
   'sharedWorkspace.pause': { params: accountScope.extend({ paused: z.boolean() }), result: sharedWorkspaceStatusSchema },
   'sharedWorkspace.files': { params: accountScope, result: z.object({ files: z.array(file) }) },
+  'sharedWorkspace.fileView': {
+    params: accountScope.extend({ directoryRevision: z.string().min(1).max(256), spaceId: z.uuid(), fileId: z.uuid(),
+      relativePath: z.string().min(1).max(1024), preview: z.boolean() }),
+    result: z.object({ root: z.string(), path: z.string(), size: z.number().int().nonnegative(),
+      kind: z.enum(['location', 'text', 'image', 'binary']), content: z.string(), truncated: z.boolean() }),
+  },
   'sharedWorkspace.conflicts': { params: accountScope, result: z.object({ conflicts: z.array(z.object({
     id: z.string(), path: z.string(), local: commit, remote: file.nullable(), createdAt: z.number(),
   })) }) },

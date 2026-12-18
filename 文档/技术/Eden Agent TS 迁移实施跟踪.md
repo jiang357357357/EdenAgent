@@ -1,5 +1,372 @@
 # Eden Agent TS 迁移实施跟踪
 
+## 2026-12-17 会话列表增删动画
+
+- [虚拟会话列表](../../frontend/web/src/components/layout/VirtualSessionList.tsx) 按会话 ID 区分增删与滚动复用。[动画逻辑](../../frontend/web/src/components/layout/use-session-list-motion.ts) 在列表数据变化后播放滑入、滑出和补位。退出中的副本不可点击或聚焦，连续操作沿用当前动画位置。保留原有新建、归档和删除流程。
+- [Electron 侧栏验收](../../frontend/web/tests/fixtures/history-sidebar-renderer.tsx) 覆盖滑动方向、补位、连续增删、日期分组、搜索和长列表定位。临时数据中的 1000 条会话仅挂载 17 行。菜单和会话相关专项测试共 32 项通过，前端类型、主题及工程架构检查通过。独立 Chromium 页面另验减少动态效果设置，录屏见根目录 `.release/current/Agent/session-list-motion.gif`。
+## 2026-12-17 环境诊断与修复技能
+
+- [environment-doctor](../../Server/src/model-prompts/environment-doctor/guide.ts) 通过内置技能目录提供给伊甸园和尘世的用户会话与子智能体。沿用现有开关、场景和权限约束。自醒不加载。终端说明提示遇到依赖、解析和执行环境错误时按需查询该技能。
+- [排查说明](../../Server/src/model-prompts/environment-doctor/references.ts) 与[检查脚本](../../Server/src/model-prompts/environment-doctor/scripts.ts) 随技能快照分发。read_skill_file 新增可选 encoding=utf8，默认继续返回 base64。加载不启动程序，运行命令需经 exec_command，涉及持久改动时先核对授权，修复后回到原终端和原目录复测。
+- 15 项专项测试、服务端类型检查、架构检查和技能元数据校验通过。对比源码与临时打包的内置技能目录，11 个快照文件内容及哈希一致。Windows PowerShell、Ubuntu、Python 脚本已运行，另用临时文件验证 WSL 解析链接缺失、缺少 nameserver 和正常声明三种分支，使用临时进程验证 Windows 扩展名修复示例。未改动用户的系统配置。
+
+## 2026-12-17 提高智能体回复中表格线条的可见度
+
+- [Markdown 渲染](../../frontend/web/src/components/chat/message/MarkdownBody.tsx) 保留列对齐方式，使用单独的滚动容器。[表格样式](../../frontend/web/src/index.css) 根据主题文字色和边框色设置分隔线，表身使用 90% 不透明的卡片底色，去掉排版插件在表格上下附加的外边距。仅作用于 Markdown 表格。
+- [渲染回归](../../frontend/web/tests/markdown-cjk-rendering.test.mjs) 等 27 项测试、类型检查和主题检查通过。使用隔离 Chromium 挂载会话正文组件，验证 11 套主题下的行线、列线和外框。按表头底色及表身叠加纯黑、纯白背景分别测量，线条对比度最低为 3.12∶1。360 像素宽的窗口中，宽表可独立横向滚动，页面宽度保持不变。
+
+## 2026-12-17 智能体自主选择和制作扩展图标
+
+- [扩展指南](../../Server/src/model-prompts/extension-platform.ts)、内置技能 eden-ui-development、[示例生成器](../../Script/Project/create_extension.mjs) 和[协议说明](Eden%20扩展平台%20API%202.md) 同步更新。`manage_ui_plugins` 的 describe 提供 134 个内置图标名称及包内 SVG、PNG 写法。默认图标可在包、组件、视图、命令和菜单分级声明，旧包沿用拼图。
+- [包校验](../../Server/src/modules/plugin-market/packages/ui-icons.ts) 从已检查的包快照读取资源。静态 SVG 重建为几何图形并跟随主题，PNG 保留颜色。限制每包最多 32 个文件、合计 256 KiB，单文件最多 64 KiB。[工作台图标](../../frontend/web/src/components/plugin-ui/ExtensionIcon.tsx) 复用已有加载、校验与卸载生命周期。轮询目录不带图像正文。
+- `node --import tsx --test` 执行插件 UI 单元、集成与生成客户端测试，39 项中首次有一项模型排队等待超时。单独重跑 lifecycle.test.ts 的 9 项均通过。前端 `node scripts/run-tests.mjs` 运行扩展、插件界面、工作台和文件面板 49 项通过。前后端 TypeScript、主题、架构及差异检查通过。
+- `node --import tsx Script/Test/extension_platform_browser.mjs` 使用隔离的临时数据库和浏览器，真实安装扩展并验证三种图标、工作台交互、更新及停用。修正验收脚本对旧弹窗标签的依赖后，18 项检查通过，无浏览器异常。未调用付费模型或修改用户已安装的扩展。
+
+## 2026-12-17 终端环境自检与超时处理
+
+- [终端工具](../../Server/src/modules/workspace/workspace-tools.ts) 的 `command` 与 `checkEnvironment` 二选一。`local` 检查当前终端的解释器、Playwright 模块与浏览器缓存，代理只报告变量是否存在。`npm` 单独访问公共 npm 仓库并分别报告 DNS 和 ping 退出码。两种检查都在权限请求中展示实际脚本，沿用终端与目录快照。
+- 默认维持独立非交互 shell。WSL 可为本次调用指定 `wslLogin: true`，执行 Bash 登录脚本后重新进入工作区，恢复临时目录和 pipefail。登录配置可能执行用户脚本，交互式专用配置和上一次激活的虚拟环境不保证可用。Windows 子进程环境保留 PATHEXT 和 ComSpec。
+- [进程执行器](../../packages/execution/src/process-runner.ts) 在超时后保留有界输出。终端回执使用 `timedOut: true`、`timeoutMs` 和 `exitCode: null`，操作状态为 `unknown`。不可由部分结果推断成功或直接重放有副作用的命令。普通退出、主动取消和输出超限仍走各自的处理路径。
+- Windows 与 Ubuntu 的终端、命令审批和前端结果显示共 37 项专项测试通过。另在独立内存数据库中通过 WSL 工具执行自检、npm 查询和限时命令，确认 DNS、仓库访问、两路部分输出与未知状态。网络配置仅针对本机，产品代码不会写入 WSL 系统配置。
+
+## 2026-12-17 会话上翻时暂停自动滚动
+
+- [会话滚动](../../frontend/web/src/pages/chat/use-conversation-follow.ts) 根据最新对话的正文、附件、表情和错误变化跟随，正文逐字显示后更新位置。移除应用层和会话编辑器各自写入滚动位置的逻辑。工具卡、思考、待回答问题刷新及焦点变化本身不触发跟随。
+- [历史阅读](../../frontend/web/src/pages/chat/use-conversation-window.ts) 将当前十轮内的手动上翻也视为阅读历史，保持首轮锚点并取消待执行的滚动。跨页回到最新一页时，继续保留阅读位置，直到滚动到消息底部。各会话独立暂停，不向服务端写入临时暂停状态，已保存的开关仍由账号偏好管理。
+- 前端 71 项相关测试、类型检查和主题检查通过。[浏览器回归](../../Script/Test/workbench_auto_scroll_browser.mjs) 使用临时数据库和隔离 Chromium，通过真实滚轮验证工具卡出现、上翻期间新工具和新回复到达、回到底部后恢复跟随，以及关闭、保存失败、重启后的偏好。另在隔离会话视图中验证连续输出期间上翻、收到新一轮对话、跨页浏览和返回底部。
+
+## 2026-12-17 移除左侧文件入口
+
+- [主导航和侧栏](../../frontend/web/src/components/layout/Sidebar.tsx) 移除「文件」按钮与资源管理器分支。会话成为第一项，保留项目、会话搜索和窄屏侧栏。清理 App、聊天页和工作台之间的左侧文件切换状态。
+- [右侧文件面板](../../frontend/web/src/components/workbench/WorkbenchWorkspaceTree.tsx) 复用原有[工作区加载和目录选择逻辑](../../frontend/web/src/components/layout/WorkspaceExplorer.tsx)。点击目录名可切换工作区、恢复默认目录和在系统文件管理器中打开。项目会话禁止单独切换工作区。新会话选择文件夹时保持目录选择器挂载，目录操作按文件页所属会话执行。
+- 前端 `node scripts/run-tests.mjs` 运行侧栏、会话菜单、工作区、共享资料库与工作台相关回归共 132 项通过。扩充[浏览器测试](../../frontend/web/tests/shared-workspace-files-renderer.test.mjs)，验证主导航不含文件入口、侧栏收起不占内容宽度、切换与恢复目录、项目限制、新会话选目录和窄屏共享文件预览。Chromium 使用模拟工作区和桌面桥，未读写用户目录。TypeScript、主题和架构检查通过。
+
+## 2026-12-17 右侧文件面板合并共享资料库
+
+- 从左侧资源管理器移除共享入口。在「侧边面板 → 浏览文件」中，[文件面板](../../frontend/web/src/components/workbench/WorkbenchWorkspaceTree.tsx) 通过「工作区文件」和「共享资料库」切换来源，复用搜索框和目录行。共享资料库按需读取独立的同步索引，显示状态、刷新和管理入口。窄窗口临时收起遮挡面板的角色浮层，保留原来的显隐偏好。
+- 点击文件会在主区打开[只读预览](../../frontend/web/src/components/shared-workspace/SharedFilePreview.tsx)。共享文件不进入工作区最近记录和已保存的布局。复制路径和桌面端定位都会重新核对文件位置。新增 [sharedWorkspace.fileView](../../Server/src/modules/shared-workspace/file-view.ts)，接通 Agent RPC、生成的客户端和 Core 本机桌面转发。核验账号、独立目录版本、绑定与索引，拒绝链接、凭据路径和已删除的文件。UTF-8 文本预览上限 1 MiB，常用位图上限 4 MiB。没有改动资料库同步策略、数据结构或用户目录。
+- `node --import tsx --test` 运行共享资料库单元测试、生成客户端校验和 [RPC 联调](../../Server/tests/integration/shared-workspace/rpc-lifecycle.test.ts)，共 74 项通过。发布端与接收端均通过本机临时目录和独立对端验证同步后预览和定位。Core 虚拟环境下用隔离的 Django 请求、临时桌面凭据和模拟工作进程验证转发及拒绝路径。桌面文件定位单测 1 项通过。
+- `frontend/web/scripts/run-tests.mjs` 运行共享资料库、工作台、工作区、侧栏与会话菜单相关回归及[浏览器交互测试](../../frontend/web/tests/shared-workspace-files-renderer.test.mjs)，共 132 项通过。Chromium 使用真实工作台、模拟 RPC 和桌面桥，在 1100 和 360 像素宽度验证切换、子目录搜索、选中展开、预览和路径操作，检查管理页回调参数。前后端 TypeScript、主题与架构检查通过。未连接真实用户资料库或启动客户桌面程序，使用新接口须同步更新前端、Agent 服务和 Core。
+
+## 2026-12-17 工作台合并角色栏开关与角色菜单
+
+- [角色按钮](../../frontend/web/src/components/workbench/WorkbenchCharacterMenu.tsx) 左侧切换角色栏，右侧展开配置、值日生或角色移动。移除菜单中的重复显隐项。人形图标根据立绘区域的实际可见性高亮，在配置页点击可返回工作台并显示角色。
+- [工作台](../../frontend/web/src/components/workbench/Workbench.tsx) 用右侧栏图标切换网页和文件面板，和左侧栏、底部面板的图标对应。只在有侧边工具或可用的侧边扩展时显示扳手图标。Ctrl+Shift+B 优先操作侧边工具，未提供工具时切换角色。保留现有布局、焦点与关闭处理，避免另存显隐状态。宽度不超过 600 像素时，命令、扩展、主题、队列和电话换到第二行。
+- 43 项前端回归测试通过。使用隔离的 Chromium 和模拟工作区验证本地配置、值日生、角色移动、两次 Esc 分别关闭菜单和结束移动、显隐状态刷新恢复、侧边扩展切换及窄屏网页覆盖。确认右侧栏图标只出现一次，开合网页面板保持角色可见，扳手按钮可独立控制扩展列表和工具。检查 320 至 1536 像素的 16 种宽度，标题栏按钮可点击、角色菜单在视口内。同步更新[桌面验收脚本](../../Script/Test/workbench_character_desktop.mjs)，未连接真实桌面驱动。
+
+## 2026-12-17 工作台网页统一在右侧打开
+
+- [工作台状态](../../frontend/web/src/components/workbench/workbench-state.ts) 将新网页放入右侧独立面板，收起后再打开保留原宽度。命令面板、侧边新标签页、聊天链接的「在工作台打开」和桌面端通知的智能体网页共用此规则。手动拖动后导航保留位置，直接点击外部链接仍遵循系统浏览器策略。
+- 四列布局复用右侧面板，恢复旧布局时移除空置的独立浏览器分栏，保留已经有其他内容的分栏。窄屏下暂时隐藏会遮挡网页的角色栏或侧边工具浮层，用户可手动展开，调整宽度不改写展开偏好。
+- [布局测试](../../frontend/web/tests/workbench-state.test.mjs) 与命令、生命周期、插件位置、聊天文件链接回归共 35 项通过，前端类型检查通过。使用隔离的 Chromium 页面挂载工作台，以模拟桌面浏览器接口核对四个入口的网页位置、四列模式、550 像素窗口标签切换及恢复宽屏后的布局。未访问外部网站。
+
+## 2026-12-17 对话中创建、测试和管理自建能力
+
+- [创建与管理入口](../../Server/src/modules/skills/authoring-tools.ts) 支持指令技能、独立 Node.js 工具以及带专属工具和参考文件的技能包。模型传业务名称、说明、代码与测试样例，宿主决定账号、当前角色和渠道。选择工作区时默认保存到项目，未选时只用于当前会话。另可明确指定用户、角色或渠道范围。详见[自建工具示例](./Eden%20Agent%20工具与技能按需加载.md#让智能体创建工具与技能)。
+- [保存与校验](../../Server/src/modules/skills/authored-store.ts) 复用现有安装快照表，检查名称、作用域、原版本与工作区。代码测试和正式执行分别走本机执行审批，测试在临时目录中运行，失败时保持原版本。保存事务内校验工具注册，关闭会话清理临时项。QQ 白名单、自醒、子任务和会话 RPC 对账号级变更的限制保留。
+- [技能页](../../frontend/web/src/pages/skills/SkillPage.tsx) 的会话工具栏可查看自建工具文件、启停和卸载，审批卡可展开查看代码和样例。独立工具注册为 `custom:<名称>`，技能专属工具仍跟随所属技能。共享 API 已执行 `node Script/Project/generate_rpc.mjs`。
+- 在临时数据上执行 `node --import tsx --test --test-concurrency=2`，覆盖能力集成与回归、账号、工作区、权限、渠道、自醒、技能执行和生成客户端等 124 项，全部通过。[真实宿主与本地录制模型](../../Server/tests/integration/capabilities/authoring-host.test.ts) 验证同轮创建、调用、跨会话复用、重启恢复及卸载。[作用域与审批用例](../../Server/tests/integration/capabilities/authoring.test.ts) 验证更新失败、拒绝、并发写入和多账号隔离。
+- Web 的 `node scripts/run-tests.mjs` 运行技能目录、会话范围、请求卡片、会话通道、RPC 信封和操作对话框测试，19 项全部通过，含 Chromium 浏览器验证。服务端和 Web 端 `tsc --noEmit`、主题检查、架构检查和改动空白检查通过。未对真实账号调用付费模型，未重启用户进程，未构建或发布客户程序。
+
+## 2026-12-17 工作台标题栏精简
+
+- 移除 [工作台](../../frontend/web/src/components/workbench/Workbench.tsx) 标题栏的「浏览器」按钮。命令面板和新标签页仍可打开网页。前端类型检查通过，工作台状态与应用命令测试 18 项通过。
+
+## 2026-12-17 内置技能说明和会话工具分开管理
+
+- [内置指南](../../Server/src/model-prompts/builtin-skills.ts) 和 [SKILL.md 生成](../../Server/src/modules/skills/builtin-catalog.ts) 移除宿主工具清单。13 份指南只提供操作知识和适用范围。纯说明的读取与选择不构建工具目录。旧包声明的必需工具、自带代码工具、权限审批和子智能体角色校验继续生效。写日记只在内部自醒会话出现，普通聊天保留查询日记和安排下次自醒的功能。
+- [技能页](../../frontend/web/src/pages/skills/SkillPage.tsx) 在原有三栏内分别列出技能、会话工具及所选条目详情。搜索、选择和目录读取错误分别处理。详情区分显式依赖和包内工具，工具参数按实际展示状态标记。用法见[工具与技能按需加载](./Eden%20Agent%20工具与技能按需加载.md)。
+- 后端回归 100 项通过，包括[无命令权限的指南读取与旧包依赖](../../Server/tests/integration/capabilities/instruction-guides.test.ts)、真实宿主搭配本地录制模型、抖音本地替身、自醒、只读子任务与审批。前端回归 11 项通过，包括[浏览器目录切换与双向故障检查](../../frontend/web/tests/skill-directory-renderer.test.mjs)。前后端类型检查、主题检查和架构检查通过。仅用临时数据和本地测试服务，无数据库迁移或客户程序发布。
+
+## 2026-12-17 压缩源码打开时自动排版
+
+- [打开条件](../../frontend/web/src/components/workbench/use-workspace-file-actions.ts) 区分视觉折行与源码排版。对已有格式化服务的 HTML、CSS、SCSS、Less、JavaScript、TypeScript、JSON、JSONC 文件，单行正文达到 120 字符或多行文件中至少 1,000 字符的长行占正文过半时，打开后自动排版。分页大文件、普通多行源码和纯文本保持原流程。
+- [排版线程](../../frontend/web/src/components/workbench/workspace-layout.worker.ts) 使用项目已有的 Prettier 3.6.2 及内置解析器，独立处理传入的文本，不读取工作区配置。解析失败、5 秒超时或排版结果超过 1 MiB 时回到原文。文件卸载时终止线程。在内存中验证 Vite 产出的 Worker 与许可文件。
+- [文档](../../frontend/web/src/components/workbench/WorkspaceTextDocument.tsx) 保留原文和初始排版结果。只读查看、预览和磁盘对比不会产生待保存改动，状态栏可切回原文。直接编辑或明确接受排版后沿用原保存流程。HTML 和 XML 在窄窗口优先从标签边界折行。
+- [浏览器用例](../../frontend/web/tests/workspace-editor-renderer.test.mjs) 以模拟文件服务检查单行 HTML、内嵌 CSS、窄屏标签、原文对比、预览、撤销、手动确认、编辑保存和解析失败回退。排版线程另以十种扩展名的模拟源码核对结构换行，涵盖 JSX、TSX、JSONC、SCSS 和 Less。工作台与文件编辑器专项测试 43 项通过，确认窗测试并发时等待提示超时，单独复测 1 项通过。类型检查、主题检查通过，架构检查 0 错误。
+
+## 2026-12-17 技能按会话用途和来源渠道隔离
+
+- [技能适用规则](../../Server/src/modules/skills/availability.ts) 同时检查用途与渠道。抖音指导只面向抖音用户会话，旧快照和通用技能保留原有用途。模型摘要、技能列表、指定名称加载、支持文件、代码工具、角色预加载和历史选择都使用同一范围。旧选择保留在原会话，不清空历史。渠道互斥的技能可以分别注册同名工具，同一会话内冲突的技能工具由注册表隔离并报告。
+- [技能页](../../frontend/web/src/pages/skills/SkillPage.tsx) 同会话查询技能和工具。管理目录保留受限项，区分“仅抖音会话”“仅自主唤醒”和实际缺失依赖。可选渠道声明和诊断方法见[工具与技能按需加载](./Eden%20Agent%20工具与技能按需加载.md)。
+- [渠道对照](../../Server/tests/integration/capabilities/skill-channel.test.ts)、[实际模型请求捕获](../../Server/tests/integration/capabilities/host.test.ts)、抖音本地替身、权限与工具回归共 60 项通过。[前端会话测试](../../frontend/web/tests/skill-session-scope.test.mjs)、会话连接、RPC 和弹窗回归共 10 项通过。服务端与前端类型、主题和架构检查通过。仅使用临时数据及测试替身，未访问真实社交账号，未重新部署本机服务。
+
+## 2026-12-17 主窗口重载后恢复工作台
+
+- 截图显示 MonCore 已确认账号，前端停在「账号已就绪」。主窗口此前把进入工作台的状态保存在 React 内存中，页面重新加载会回到启动入口。
+- 主窗口在用户进入工作台后，将当前运行方式记入该窗口的 `sessionStorage`。同窗口重载时读取该记录，伊甸园在 Core 校验通过后显示工作台。运行方式变化时清除记录，新窗口走正常启动入口。
+- `npm run typecheck`（`frontend/web`）和 App 源码的 `git diff --check` 已通过。桌面交互待验收，截图出现前的具体重载来源待确认。
+
+## 2026-12-17 文件编辑器换行、格式化与预览
+
+- [文件操作](../../frontend/web/src/components/workbench/use-workspace-file-actions.ts) 通过文档生命周期向当前文件注册菜单和命令。参考 [VS Code 编辑操作](https://code.visualstudio.com/docs/editing/codebasics) 与[预览快捷键](https://code.visualstudio.com/docs/languages/markdown#_markdown-preview)。单行正文满 1,000 字符或长度至少 10,000 字符的行占正文字符数过半时，初次打开自动折行。Alt+Z 切换当前编辑器和磁盘对比视图的换行显示。大文件继续确认后分页只读。
+- [Monaco 编辑器](../../frontend/web/src/components/workbench/WorkspaceMonacoView.tsx) 使用内置格式化服务。Shift+Alt+F 只更新可撤销的草稿，保存沿用原文件版本校验。文件标签右键、工作台菜单和命令面板按文件能力提供入口。
+- [文件预览](../../frontend/web/src/components/workbench/WorkspaceFilePreview.tsx) 展示 HTML、Markdown 和 SVG 草稿。Ctrl+Shift+V 切换预览，Ctrl+K 后按 V 切换侧边预览。面板宽度不超过 620 像素时上下排列。HTML 使用 DOMPurify、独立 iframe 与内容安全策略，仅展示静态内容，禁用脚本、跳转及外部资源加载。
+- [浏览器验收](../../frontend/web/tests/workspace-editor-renderer.test.mjs) 使用隔离的模拟文件服务和实际 Monaco 编辑器，覆盖右键、菜单、命令面板、快捷键、预览、窄屏、撤销、对比、保存、外部资源拦截和只读翻页。专项测试 39 项通过，未跳过。前端类型和主题检查通过，Agent 架构检查 0 错误，仍有原有函数及文件长度警告。
+
+```powershell
+# 从 Agent 目录执行
+npm run check:architecture
+Set-Location frontend/web
+npm run typecheck
+npm run check:theme
+npm test -- workspace-editor-renderer.test.mjs workbench-lifecycle.test.mjs workbench-state.test.mjs application-page-commands.test.mjs chat-file-links.test.mjs action-dialog-renderer.test.mjs plugin-placement.test.mjs
+```
+
+## 2026-12-16 功能弹窗、确认和菜单统一
+
+- [DangerButton](../../frontend/web/src/components/feedback/DangerButton.tsx) 将确认绑定到具体条目。技能与插件卸载、移除市场来源、撤销公钥信任、删除凭据、撤销单项权限、清空历史授权并断开、撤销配对、移除成员权限、恢复版本共十个入口沿用原有业务请求和权限检查。资料库调用返回原请求的 Promise，恢复删除记录单独说明删除后果。
+- [PanelDialog](../../frontend/web/src/components/feedback/PanelDialog.tsx) 与确认窗共用浏览器弹窗层、焦点恢复和动效。接入添加连接器、安装技能、备忘编辑、扩展设置、扩展诊断、运行诊断、自醒执行记录、上下文上限和内容、工作台命令面板以及图片预览。扩展设置保留非模态显示以允许权限审批。通话、桌宠和操作系统文件选择器按原交互处理。
+- [ContextMenu](../../frontend/web/src/components/feedback/ContextMenu.tsx) 统一会话、聊天文件、网页链接、文件扩展和扩展树节点的右键菜单。工具栏、角色和编辑器菜单、扩展入口及自醒明细使用[共用定位逻辑](../../frontend/web/src/components/feedback/use-popup-position.ts)。主题列表完成定位后再接收焦点，Esc 逐层返回。审批卡与问题决策保留各自的交互流程。
+- [浏览器用例](../../frontend/web/tests/action-dialog-renderer.test.mjs) 使用隔离的连接器、市场、技能和资料库数据验证取消、重复提交、目标、窄屏和键盘焦点。Electron 会话菜单与上下文测试从源码生成临时样式，避免受旧版 dist 影响。另用临时本地服务、数据库和 Chromium 检查工作台、嵌套菜单及 340 × 320 窗口下的连接器、技能和备忘。专项回归共 194 项通过，前端类型、主题和 Agent 架构检查通过。
+
+```powershell
+npm --prefix frontend/web run typecheck
+npm --prefix frontend/web run check:theme
+npm run check:architecture
+npm --prefix frontend/web test -- action-dialog-renderer.test.mjs session-context-menu-renderer.test.mjs context-limit-renderer.test.mjs prompt-mode-menu.test.mjs shared-workspace-rendering.test.mjs self-awake-metrics-rendering.test.mjs question-form-renderer.test.mjs
+```
+
+## 2026-12-16 工作台小型弹窗
+
+- [公共弹窗](../../frontend/web/src/components/feedback/ActionDialog.tsx) 统一确认、提示和单行输入。危险操作默认聚焦取消，提交期间锁定按钮和退出操作，取消后恢复焦点。正文可滚动，支持主题配色和减少动态效果。会话菜单在确认框打开前收起，删除请求仍按右键选中的会话编号提交，失败原因在提示框内展示。
+- 工作台删除回答、编辑标题、新建项目、关闭未保存页面、插件编辑内容替换和清空自醒历史共用弹窗。网页端工作区和共享目录通过 [目录选择](../../frontend/web/src/components/feedback/use-directory-picker.tsx) 获取路径。桌面端保留系统文件夹选择器。Agent Web 源码中原有六处浏览器原生确认、提示和输入调用已全部替换。
+- 使用临时尘世服务、数据库和独立浏览器检查删除取消、焦点恢复、标题保存、删除后刷新、浅色与深色主题以及 320 × 300 窗口的长标题。[浏览器回归](../../frontend/web/tests/action-dialog-renderer.test.mjs) 对插件草稿和清空历史使用测试数据，未清理真实记录。前端类型和主题检查通过，两组专项测试分别通过 50 项和 43 项。
+
+```powershell
+npm --prefix frontend/web run typecheck
+npm --prefix frontend/web run check:theme
+npm --prefix frontend/web test -- action-dialog-renderer.test.mjs session-context-menu-renderer.test.mjs history-sidebar-renderer.test.mjs shared-workspace-state.test.mjs workspace-conversation.test.mjs message-footer.test.mjs message-footer-interaction.test.mjs chat-connection-notice.test.mjs
+npm --prefix frontend/web test -- workbench-lifecycle.test.mjs shared-workspace-navigation.test.mjs shared-workspace-rendering.test.mjs workspace-scope-events.test.mjs workspace-loading.test.mjs
+```
+
+## 2026-12-16 智能体回复中的工作区文件链接
+
+- 工作台按回复所属会话处理 Markdown 文件链接、行内代码中的路径和正文中的明确路径。悬停显示路径，右键可复制路径或定位文件。文本复用工作台编辑器，桌面端打开文件夹或选中文件，网页端展开工作区目录树并高亮。普通网络链接、图片及代码块沿用原有渲染。
+- `workspace.resolveLink` 校验账号、会话、工作区快照与真实路径，仅返回元数据。路径越界、指向工作区外的目录联接、文件丢失等错误显示在工作台状态栏。切换会话工作区后丢弃旧请求。桌面端复查位置和类型，文件只传给 `showItemInFolder`。
+- 前端 89 项、服务端 8 项、桌面端 5 项通过。前后端类型检查、主题检查和架构检查通过，保留既有长度警告。测试使用临时文件和独立数据，未访问真实用户数据。桌面系统调用和剪贴板使用替身，未验收 Windows 资源管理器实际选中效果。
+- [浏览器回归](../../Script/Test/workbench_file_links_browser.mjs) 1 项通过。独立浏览器和临时尘世服务从历史回复打开含空格的中文文件，核对鼠标悬停与键盘聚焦的路径、右键复制、桌面命令参数、越界提示、目录树选中项和 Monaco 正文。
+
+```powershell
+node --import tsx --test Script/Test/workbench_file_links_browser.mjs
+node Script/Project/generate_rpc.mjs
+node node_modules/typescript/bin/tsc -p tsconfig.server.json --noEmit --pretty false
+node Script/Architecture/check.mjs
+node --import tsx --test --test-concurrency=2 Server/tests/workspace-link.test.ts Server/tests/workspace-read.test.ts Server/tests/workspace-concurrency.test.ts Server/tests/integration/accounts/workspace-startup.test.ts
+node --test frontend/desktop/tests/window-command-handlers.test.cjs frontend/desktop/tests/workspace-item.test.cjs
+Push-Location frontend/web
+node scripts/check-theme.mjs
+node ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit --pretty false
+node scripts/run-tests.mjs chat-file-links.test.mjs markdown-cjk-rendering.test.mjs message-actions.test.mjs message-footer.test.mjs message-grouping.test.mjs workspace-client.test.mjs workspace-conversation.test.mjs workspace-events.test.mjs workspace-loading.test.mjs workspace-notice.test.mjs workspace-scope-events.test.mjs workbench-lifecycle.test.mjs workbench-state.test.mjs
+Pop-Location
+```
+
+## 2026-12-16 工作台新消息自动滚动
+
+- 工作台曾在每个会话打开时复制一次滚动偏好，并用局部状态覆盖保存回调和读取状态。现由 `App` 的 `useAutoScrollPreference` 统一读写，同一窗口的各会话使用服务端确认的值。会话单独保留历史浏览状态，界面偏好错误由原有提示栏显示。
+- [浏览器回归](../../Script/Test/workbench_auto_scroll_browser.mjs) 使用独立浏览器配置和临时尘世数据库，跳过启动动画。延迟读取时复现旧按钮提前可用，修复后验证双标签同步、关闭后收到消息保持阅读位置、关闭状态下重启服务、写入失败保留原值、重新开启并刷新恢复。
+- 从 Agent 目录执行以下命令，浏览器 1 项、前端 13 项和后端 5 项通过。前端类型检查通过，架构检查无错误，保留既有长度警告。未操作正在使用的客户端或修改真实账号偏好。
+
+```powershell
+node --import tsx --test Script/Test/workbench_auto_scroll_browser.mjs
+npm --prefix frontend/web test -- session-scroll-position.test.mjs chat-connection-notice.test.mjs preference-read.test.mjs
+node --import tsx --test Server/tests/integration/ui-preferences/persistence.test.ts Server/tests/integration/accounts/transport.test.ts
+npm --prefix frontend/web run typecheck
+npm run check:architecture
+```
+
+## 2026-12-15 多角色工具的发言者归属
+
+- `Server/src/bootstrap/services.ts` 将导演指定的 `actorId` 传给记忆与视频工具。两个工具的参数类型都要求显式传入该字段，未指定发言者时传 `undefined`。长期记忆按本轮名册映射到 `characterId`，多角色缺少发言者时仍拒绝访问。视频任务按会话与发言者分目录。
+- [双角色回归](../../Server/tests/regression/capabilities/actor-tools.test.ts) 用发言者 `7` 对应角色 `42`、发言者 `character-7` 对应角色 `7` 的名册，检查主动搜索结果、新增、修改、删除、审批对象和跨角色删除拦截。视频后端使用替身记录任务目录。测试使用本地模拟模型和临时数据。
+- 从 Agent 目录运行 `npm run typecheck:server` 和 `npm run check:architecture` 通过，架构检查有既有长度警告。以下两组分别通过 14 项和 17 项。临时尘世环境出现自动召回不可用提示，重启后的主动搜索通过。本次未验收实际模型推理或更新正在运行的实例。
+
+```powershell
+node --import tsx --test --test-concurrency=1 Server/tests/regression/capabilities/actor-tools.test.ts Server/tests/memory-recall.test.ts Server/tests/memory-tools.test.ts Server/tests/integration/video/boundaries.test.ts Server/tests/integration/video/storage.test.ts
+node --import tsx --test --test-concurrency=2 Server/tests/regression/mon/character-identity.test.ts Server/tests/integration/mon/qq-group-agent.test.ts Server/tests/integration/capabilities/builtin-memory-live.test.ts Server/tests/integration/memories/credential-privacy.test.ts Server/tests/regression/memories/recall-diagnostics.test.ts
+```
+
+## 2026-12-13 角色身份和会话归属
+
+- Agent 只在所属世界和账号的 SQLite 数据库保存会话。已取消启动同步任务、同步诊断及手工重放 RPC。旧投递记录保留，不自动重发。Core 中已有的 Agent 会话仅供读取，Web 世界聊天仍由 Thread 管理。
+- 角色名册、默认和当前角色、展示偏好使用 `/api/agent/characters/` 和 `/api/agent/settings/my/`。新建和切换会话角色使用 `characterId`。会话内的 `actorId` 用于导演计划、发言者、模型绑定和检查点。历史发言者键只在读取旧记录时转换，不能用于查询 Core。角色编号与快照冲突时拒绝绑定。消息协议中的 `assistant` 表示模型回复。
+- Agent WebSocket 使用 `eden-agent-rpc-v3`，QQ 私聊和群聊分别使用 `qq-turn.v4`、`qq-group-turn.v6`，抖音使用 `douyin-turn.v2`。渠道和设备请求仅传 `character_id`。Android 端同步更新值日生选择、发言者、模型目标及内嵌聊天资源。需要配套更新调用端与服务端。
+- SQLite 升级将检查点和日记的旧列改为 `actor_id`，更新模型请求触发器。历史事件按需解析，不批量改写消息正文或工具参数。重新选择角色时仅读取本会话的名册变更记录，保留原发言者键并避免旧键被其他角色占用。
+- 隔离验证使用 `npm run typecheck:server`、`npm --prefix frontend/web run typecheck`、`npm run check:architecture`、`node Script/Test/run_typescript_tests.mjs packages/store/tests Server/tests/unit/mon` 及会话与渠道回归。另在内存 SQLite 和临时目录中核对旧版导入、角色编号互换、历史消息归属、模型与语音、QQ 群聊跨进程交互。Android 离线编译和资源合并通过。分组复测通过，包含 Core 192 项、QQ 独立环境 70 项、Agent 存储与 Mon 单测 29 项、角色及会话回归 26 项、RPC 22 项、Agent 前端 135 项、桌面端 15 项和抖音 103 项。各组存在重叠。另验证尘世内置角色编号 `-1` 可以正常创建会话。
+- TTS 只接收合成参数，音频资产由 Core 缓存。消息编号、会话编号及语音分段归属留在 Agent。QQ、抖音、设备和自醒仍使用账号持有的角色。
+- 验证覆盖跨编号的多角色模型选择、旧会话语音配置、归档写入拒绝、Web Thread 独立读取及 SQLite 迁移。Core 可用虚拟环境运行 `python -m Script.DB.verify_character_identity` 复测编号互换与重复绑定保护。运行中的实例未切换，正式启用需协调更新 Core、Agent、Web 与已使用的渠道，并执行 Core 迁移。
+
+## 2026-12-13 伊甸园会话同步与历史发言者（已由上方方案取代）
+
+- MonSyncWorker 每 2 秒处理发生变更或到达重试时间的会话。启动时与每 5 分钟按持久化进度补查。连接切换、主动恢复、超过单批上限的积压消息和发送中新增的事件均可触发下轮处理。空闲检查不访问数据库，补查仍按批次让出执行时间。
+- 助手消息优先使用生成时的发言者，再按执行角色、输入快照和当时的参与者记录核对。无法唯一确认时暂停该会话同步并保留游标。未确认的旧版重试沿用原消息与回执标识，只校正署名。Core 拒绝冲突署名和改写既有身份的请求。
+- 在 Node.js 24.21.0 上以 1,000 个已同步模拟会话预热后测量 9 轮，普通空闲检查的 SQL 数从每轮 6,001 降为 0，耗时中位数从 60.14 毫秒降至约 0.01 毫秒。该数据不含定期补查和真实网络请求。另用临时 SQLite 数据库验证 160 会话、100 万流式事件和 HTTP 健康检查。
+- 回归覆盖 `Server/tests/regression/mon/`、项目工作区与 Core 的 Agent 会话测试。另将同轮双角色的 Agent 报文送入内存测试库上的 Django 接口两次，确认消息、角色和执行步骤对应，重放未重复入库。
+
+## 2026-12-08 开发版主窗口内存耗尽
+
+- 05:27 主渲染进程在 React `performance.measure()` 报内存分配失败后因 OOM 退出。当前 React DOM 19.2.7 开发产物会为组件记录携带属性差异的计时条目，产物内没有对应的 `clearMeasures` 调用。本次 React 官方对应修复见 [#34803](https://github.com/facebook/react/pull/34803)。
+- 在同一个主渲染进程（PID 75180）取样。15:32:45 清理前，`ChatConversation` 有 58,777 条、`SessionChatEditor` 有 58,735 条计时记录。通过热更新一次性清理内存中的计时记录，页面未重载，15:32:44 至 15:33:05 的进程私有内存从 2,553 MiB 降至 439 MiB。临时探针已撤除，持久修复待实施。
+
+## 2026-12-08 旋转后的立绘点击
+
+- 用莉音回忆大厅的骨骼资源和本机保存的 −54° 角度排查，Spine 返回的全局边界宽高均为 0，原命中判断直接丢弃点击。角色栏现在将鼠标坐标转换为骨骼局部坐标，再以骨骼边界判断命中。
+- 前端类型、主题和差异检查通过。开发服务已返回新的命中判断代码，桌面点击待验收。
+
+## 2026-12-07 聊天用户头像同步
+
+- 桌面登录同步先保留同一令牌和账号已有的资料，再读取 Core 用户资料。退出登录、切换账号或切到尘世后，丢弃旧的资料请求结果。Core 明确返回空头像时，聊天页恢复默认占位图标。
+- 已打开的聊天页在进入时读取当前账号资料，并订阅本窗口及其他窗口更新的资料。定期验签遇到暂时的资料请求失败时保留同账号缓存。
+- 前端类型、主题和差异检查通过。桌面开发版重新进入截图中的 22:13 会话，确认「你好」右侧显示账号头像。
+
+## 2026-12-07 角色栏角度调整
+
+- 「角色移动」调整栏加入 −180° 至 180° 的角度滑杆。静态立绘和 Spine 都使用面板中心作为旋转基准。角度随角色和运行世界保存，重置同时恢复角度、位置和缩放。旧配置读入时角度为 0°。
+- 前端类型、主题、3 项立绘配置和 13 项角色渲染回归通过。开发前端已返回新滑杆及 Spine 旋转代码，桌面实机拖动待验收。
+
+## 2026-12-07 编辑组菜单
+
+- 编辑组标签栏的「···」提供「显示打开的编辑器」「全部关闭」「关闭已保存」。窄窗口合并显示标签时，操作范围跟随当前标签所属的编辑组。
+- 批量关闭沿用单标签的文件保存、聊天草稿和内嵌网页关闭流程。「全部关闭」先逐个处理未保存内容，取消时停止剩余操作。「关闭已保存」跳过有未保存修改或正在保存的标签。
+- `npm run typecheck` 和 `npm run check:theme` 通过。桌面交互待验收。
+
+## 2026-12-07 拖动迁移项目会话
+
+- 左侧会话可拖到项目名或「独立会话」。目标高亮，迁移后沿用同一会话和标签。项目间切换时以目标目录为工作区，移回独立会话时恢复原有选择。
+- 归属和工作区版本在同一事务更新。服务端拒绝进行中的会话、过期归属及不可用的目标目录。工作区刷新使用已有事件，旧请求和旧快照无法覆盖新结果。
+- 前端生产构建、服务端类型和架构检查通过。13 项服务端回归及 41 项前端回归通过。独立 Chromium 通过鼠标拖放验证了独立会话迁入项目、换项目、移出、目录刷新和当前标签保留。
+
+## 2026-12-07 项目会话
+
+- 侧边栏「项目」和「独立会话」标题字号统一为 16–18 px，独立会话的日期分组标题缩进一层。
+- 会话按钮按内容高度居中，选中框和悬停背景随按钮收紧，相邻会话留约 8 px 间隔。
+- 会话悬停采用较淡的主题底色，选中会话以底色和左侧强调线标出。
+
+- 左侧会话列表增加「项目」和「独立会话」。新建项目时选择工作区目录，项目名称默认使用目录名并可编辑。项目支持展开及搜索，项目内的加号打开一条已保存的空会话。搜索栏旁的加号继续创建独立会话草稿。
+- 会话归属和项目目录由 Agent 持久化，按世界和账号隔离。项目内会话的文件和工具从项目目录解析路径，原有会话沿用各自的工作区。会话、文件和网页继续共用工作台标签栏。
+- 前端生产构建、服务端类型和架构检查通过。7 项真实服务回归和 40 项前端回归通过。独立 Chromium 验证了建项目、空会话、折叠、搜索、读文件和独立草稿。文件夹选择使用测试桥接，项目与会话均通过真实 RPC 写入测试数据库。
+
+## 2026-12-07 单一侧边面板
+
+- 标签栏移除横向和纵向拆分按钮。拖动标签到编辑区边缘和命令面板仍可分栏。前端类型检查通过，开发前端已提供更新。
+- 新标签页首页和加号统一放在右上角开关控制的侧边面板。旧布局的普通分栏里的新标签移入侧边面板，侧边面板展开时合并腾空的普通分栏。显式四列布局保留它的文件和网页位置。
+- 前端类型和主题检查通过，开发前端已返回更新后的工作台和布局模块。
+
+## 2026-12-07 新标签页快捷入口
+
+- 删除新标签页首页的「扩展」按钮。前端类型与主题检查通过。
+
+## 2026-12-07 侧边面板边框对比度
+
+- 工作区路径和文件筛选框改用主题次要文字色描边，筛选框聚焦时显示强调色轮廓。侧边面板的分隔条增加一条深色细线。
+- 主题检查通过。独立 Chromium 使用截图背景取样色和深色主题验证边框、分隔条与聚焦样式。截图取样背景上的控件边框对比度由约 1.08 提高到 3.44。
+
+## 2026-12-07 侧边面板浏览文件
+
+- 侧边面板的文件页用整栏显示目录树和筛选框。目录树、搜索结果和最近文件都将文档打开在主标签区。旧布局保存在侧边面板里的文件标签恢复到主标签区。
+- 前端生产构建和 24 项回归通过。独立 Chromium 验证了目录树撑满面板、文件在主栏打开、目录展开与筛选状态，以及首页搜索的打开位置。
+
+## 2026-12-07 独立侧边面板
+
+- 右上角恢复侧边面板开关。宽窗口中侧边面板位于主标签区和角色栏之间，拥有自己的标签和新标签页首页。收起时保留标签、草稿和宽度。窄窗口使用紧凑标签切换。选择四列并排预设时收起额外的侧边面板。
+- 前端生产构建和 23 项回归通过。独立 Chromium 验证了并排位置、打开文件、拖动宽度、关闭与重开、草稿、刷新恢复和窄屏切换。
+
+## 2026-12-07 工作台独立侧边栏
+
+- 左侧会话列表和资源管理器占用独立栏位。点主导航时展开对应列表并保留当前标签，选择条目后切换标签。多分栏空间不足时先将编辑区收为紧凑标签，极窄窗口的侧边栏按需弹出。
+- 前端类型、主题和 21 项工作台回归通过。独立 Chromium 验证了侧边栏展开、导航切换、会话条目打开和窄窗口弹出。
+
+## 2026-12-07 会话回到统一标签栏
+
+- 会话、文件、网页和扩展共用工作台标签栏。原独立会话布局迁移时沿用会话和草稿标识，保留已打开的文件与手动分栏。新标签页、工作区目录树、角色栏和手动并排仍可使用。
+- 前端生产构建、21 项工作台回归和隔离 Electron 立绘拖动回归通过。独立 Chromium 使用旧布局验证了会话迁移、共用标签栏、草稿、电话入口、手动分栏、窄屏与刷新恢复。
+
+## 2026-12-07 工作区文件页
+
+- 新标签页的「工作区文件」打开独立文件页。左侧由现有文件查看器显示内容，右侧显示工作区根目录、文件筛选和可展开的目录树。选择文件时保留目录展开状态，窄分栏选择文件后切回预览。
+- 前端生产构建和 21 项回归通过。独立 Chromium 使用样例目录验证了树的展开、筛选、文件选中标记、预览打开和窄分栏切换。
+
+## 2026-12-07 侧边面板新标签页
+
+- 空侧边面板和新标签页显示首页。顶部加号打开新标签。首页支持浏览工作区、按文件名筛选当前目录、用目录路径查找文件、打开网址和打开扩展。最近文件按会话记录，换工作区后清除对应记录。网页沿用工作台浏览记录。
+- 前端生产构建和 20 项回归通过。独立 Chromium 使用样例工作区与浏览器接口验证了新标签、文件和网址入口、扩展菜单、窄面板、会话草稿和恢复布局。
+
+## 2026-12-06 浏览器工具注册导致聊天中断
+
+- 为工作台浏览器的四个工具登记模型结果契约。桌面浏览器连接时，聊天轮次可以完成工具装配。前端按回合把已接收但中断的本地消息显示为「执行中断」，覆盖中断事件早于和晚于发送确认两种顺序。
+- 服务端构建和前后端类型检查通过。使用临时数据库、模拟模型与已构建宿主，连接浏览器通道后验证消息排队、开始、请求模型、返回正文及完成。旧对话延迟夹具的独立构建仍漏排除原生依赖，隔离核验直接使用实际服务制品完成。
+- 经用户确认后重启当前开发实例，伊甸园服务就绪、前端响应正常且桌面重新打开。真实账号中的中断消息没有自动重发。
+
+## 2026-12-06 聊天区与侧边面板宽度
+
+- 在并排布局中拖动聊天区与侧边面板之间的分隔条可以调整宽度。比例随工作台布局保存，窗口变化时保留各栏的最小宽度。分隔条支持方向键调节。
+- 前端类型、主题和 19 项回归通过。独立 Chromium 验证了鼠标双向拖动、键盘调节、刷新恢复以及窄窗口切换。
+
+## 2026-12-06 侧边面板空分栏
+
+- 恢复或打开全空的旧编辑布局时只显示一个侧边面板。关闭最后一个编辑标签时也会合并空分栏。有打开标签时保留原有分栏，各分栏使用自己的标题。
+- 前端类型、主题和 18 项回归通过。独立 Chromium 验证了旧布局恢复、分栏重开、关闭最后一个文件和角色栏显示。
+
+## 2026-12-06 侧边面板开关
+
+- 工作台右上角可打开和收起侧边面板，空面板也能打开。收起后保留标签和分栏，打开文件会重新显示面板。宽窗口中与聊天并排，窄窗口中切换显示。
+- 前端类型、主题和 16 项现有回归通过。独立 Chromium 验证了键盘打开、宽窄切换、草稿保留、角色栏独立和刷新后恢复面板状态。
+
+## 2026-12-06 工作台文字选区
+
+- 聊天正文、文档与运行记录可在各自区域内选择。拖动离开起始区域时保留上一次区内选区。工作台外框和控件不参与浏览器正文选择，输入框与 Monaco 继续分别管理自己的选区。
+- 聊天选区进一步收紧到正文区块、已展开的原始输出、思考和工具详情。空白、头像、消息时间和耗时不参与选择，选区不会跨到相邻消息。
+- 聊天区采用半透明主题强调色标出选中文字，文字使用主题正文色。
+- 前端类型、主题和差异检查通过。运行中的开发前端已返回新样式及选区代码，桌面鼠标交互待复测。
+
+## 2026-12-06 工作台栏位命名
+
+- 工作台统一使用「主导航」「侧边栏」「当前聊天」「侧边面板」和「角色栏」。空编辑分栏显示「侧边面板」，旧布局中的角色立绘标签恢复后显示为「角色栏」。
+- 前端类型、主题、生产构建和 16 项回归通过。无头 Chromium 验证了栏位名称、宽度调节控件和角色栏的显示与隐藏。隔离 Electron 测试在 1800 像素宽的窗口中验证了拖动分隔线时立绘持续渲染。
+
+## 2026-12-06 会话区与编辑器标签分离
+
+- 左侧会话列表控制独立聊天区。文件、网页和扩展使用编辑器标签。宽窗口并排显示，窄窗口通过「会话」和「文件」入口切换。会话选择与文件归属独立保存，电话和队列跟随当前会话。
+- 旧布局恢复原会话并清理只包含旧会话标签的编辑组。文件标签及分栏继续恢复，本机旧草稿可从命令面板找回。
+- 前端类型、主题、生产构建和 16 项回归通过。无头 Chromium 验证了切换会话、文件绑定、草稿隔离、宽窄布局和刷新。应用页和扩展呈现的浏览器验收使用隔离数据库通过。早期专用桌面验收脚本仍记录旧会话标签的拖动流程。
+
+## 2026-12-06 工作台标签拖放
+
+- 标签拖到编辑区中央可换组，拖到四边可直接拆分。标签栏显示插入位置，因拖动腾空的编辑组自动收起。拖动期间原生网页视图让出落点，松手后按新布局显示原来的网页。
+- 前端类型和主题检查通过，开发前端已返回新的拖放模块。
+
+## 2026-12-06 会话时间轴
+
+- 聊天区左侧按用户发言显示刻度，突出当前阅读轮次。悬停或键盘聚焦可预览问题和回复，点击或按 Enter 跳到原文。时间轴可按现有分页加载更早消息。
+- 时间轴默认显示等长短线，当前阅读轮次使用主题强调色。悬停或键盘聚焦时，焦点和两侧各三格按距离展开，纵向位置固定。预览卡贴着对应刻度并在聊天区上下边缘自动调整位置，指针移进预览卡可继续阅读。触控设备使用更高的点击区域。
+- 时间轴默认在聊天区左侧垂直居中，刻度超出可用高度时可独立滚动。
+- 跳转复用十轮渲染窗口和消息锚点，阅读历史时暂停新消息自动滚动。预览来自当前会话已加载的消息，按会话切换重置。
+- 前端类型、主题和架构静态检查通过。桌面交互验收待执行。
+
+## 2026-12-06 工作台菜单与缩放
+
+- 工作台左上角菜单包含「文件」和「查看」子菜单。复用新建聊天、保存、关闭与布局命令。「查看 → 缩放」支持放大、缩小和重置，桌面工作台以 10% 为步长在 60% 至 200% 之间调整。窄窗口逐级显示子菜单。
+- 前端类型检查、主题检查、生产构建和 12 项工作台回归通过。隔离 Electron 窗口验证了菜单点击、键盘导航、真实缩放、数字键盘重置和同源窗口缩放隔离。
+
+## 2026-12-06 工作台文件面板透明度
+
+- 文件区沿用主题里的「面板不透明度」。编辑区、行号栏、Markdown 预览、差异和大文件视图共用文件面板背景。切出差异视图时先解除编辑器与文本模型的绑定。
+- 前端类型检查通过。无头 Chromium 验证了 0%、50%、100% 的面板不透明度、各文件视图的背景继承以及从差异视图切到大文件时的清理。全局主题检查仍报内嵌浏览器样式第 71 行的固定色值。
+
+## 2026-12-06 工作台大文件打开确认
+
+- 超过 1 MiB 的工作区文件先返回大小并显示「文件过大」。点击「仍然打开」后，每页最多读取 256 KiB，以只读方式显示 UTF-8 文本。翻页校验文件及工作区版本，磁盘文件发生变化时提示重新读取。
+- 前后端类型检查、架构检查、9 项工作区回归和 Vite 生产构建通过。无头 Chromium 使用临时文件及真实工作区路由，验证确认前只返回元数据、确认后翻页、磁盘变化保护和小文件直接打开。完整构建入口的主题检查仍因内嵌浏览器样式第 71 行的固定色值失败。
+
+## 2026-12-06 工作台内嵌浏览器
+
+- 「查看」菜单和命令面板新增「四列并排」，将对话、文件和浏览器分到三个编辑组，角色立绘显示在右侧。此布局下打开的新标签按内容进入对应编辑组。窗口缩窄时优先给四列留出空间，编辑组分隔线按内容最小尺寸限制。前端类型和主题检查通过，开发前端已返回新布局命令。
+- 新标签页显示当前工作台最近访问的六个站点，首次打开时自动聚焦地址栏。地址栏显示加载进度，最近站点保存在当前窗口内存中。前端类型和主题检查通过，开发前端已返回更新后的浏览器组件和样式。
+- 顶栏「命令」旁新增「浏览器」按钮，复用打开网页命令。浏览器菜单阴影沿用主题色。前端类型和主题检查通过，开发前端已返回更新后的工作台模块。
+- 工作台「命令 → 打开网页」和对话链接菜单接入 Electron 原生浏览器标签。分栏复用同一个网页实例，站点存储按账号和运行世界隔离。
+- 桌面端通过当前世界的本地 Agent RPC 发布共享标签，服务端按对话转发网页读取、截图和交互。接管时撤销该页访问并清理待执行操作，共享就绪状态使用服务端回执。 [工作台内嵌浏览器设计](Eden%20Agent%20工作台内嵌浏览器设计.md)
+- 已生成 RPC 客户端，服务端与前端 TypeScript 检查、桌面 CommonJS 语法检查通过。Windows 原生分栏、站点登录和 Agent 接管仍待真实应用验收。
+
 ## 2026-12-03 会话工具栏
 
 - 移除会话工具栏上的运行诊断图标。运行诊断可从「设置 → 高级设置」打开。前端类型检查通过，运行中的开发前端已返回更新后的工具栏模块。

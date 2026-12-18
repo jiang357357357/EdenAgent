@@ -10,6 +10,8 @@ import { directorRunSchema } from './director.ts'
 
 export const sessionSummarySchema = z.object({
   id: z.string().uuid(), title: z.string(), titleSource: z.string(),
+  projectId: z.string().uuid().optional(),
+  projectRevision: z.string().regex(/^\d+$/).optional(),
   status: z.enum(['active', 'closed']), executionStatus: z.enum(['idle', 'busy']), runtimeOrigin: runtimeOriginSchema,
   activeTurnId: z.string().uuid().nullable().optional(),
   archived: z.boolean().default(false),

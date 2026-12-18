@@ -21,8 +21,8 @@ export const douyinVideoSchema = z.object({ asset_id: z.uuid(), filename: z.stri
 export const douyinImageSchema = z.object({ mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
   data: z.string().min(4).max(4 * Math.ceil(DOUYIN_IMAGE_MAX_BYTES / 3)) }).strict()
 export const douyinChannelIdentitySchema = z.object({ user_id: z.string().min(1), account_id: uid,
-  binding_id: z.uuid(), assistant_id: z.number().int().positive(), character_id: z.number().int().positive() }).strict()
-export const douyinTurnSchema = douyinChannelIdentitySchema.extend({ schema_version: z.literal('douyin-turn.v1'),
+  binding_id: z.uuid(), character_id: z.number().int().positive() }).strict()
+export const douyinTurnSchema = douyinChannelIdentitySchema.extend({ schema_version: z.literal('douyin-turn.v2'),
   kind: z.enum(['private', 'group', 'stranger']), target_id: uid, sender_id: uid,
   message_id: z.string().min(1).max(128), text: z.string().trim().min(1).max(4000), image: douyinImageSchema.optional(),
   reply_length: replyLengthSchema.optional(), video: douyinVideoSchema.optional(), gallery: douyinGallerySchema.optional() }).strict()

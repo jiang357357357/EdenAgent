@@ -21,10 +21,10 @@ test('Mon transport keeps credentials on its configured origin and follows the T
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const client = new MonClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}/prefix`, 'test-token')
   try {
-    assert.deepEqual(await client.get('/api/assistants/current/'), { ok: true })
+    assert.deepEqual(await client.get('/api/agent/characters/current/'), { ok: true })
     await client.patch('/api/agent/settings/my/', { default_model: '7' })
     assert.equal(requests[0]?.authorization, 'Token test-token')
-    assert.equal(requests[0]?.url, '/prefix/api/assistants/current/')
+    assert.equal(requests[0]?.url, '/prefix/api/agent/characters/current/')
     assert.equal(requests[1]?.method, 'PATCH')
     assert.deepEqual(JSON.parse(requests[1]!.body), { default_model: '7' })
     await assert.rejects(client.get('/api/redirect/'))

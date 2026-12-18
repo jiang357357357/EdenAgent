@@ -1,5 +1,6 @@
 import { uiPreferenceRpcMethods } from './ui-preferences.ts'
 import { desktopRpcMethods } from './desktop-control.ts'
+import { browserHostRpcMethods } from './browser-host-rpc.ts'
 import { promptModeRpcMethods } from './prompt-mode.ts'
 import { memoryModelRpcMethods } from './memory-model.ts'
 import { sharedWorkspaceRpcMethods } from './shared-workspace-rpc.ts'
@@ -24,6 +25,7 @@ import { modelRpcMethods } from './model-rpc.ts'
 import { interactionRpcMethods } from './interaction-rpc.ts'
 import { turnRpcMethods } from './turn-rpc.ts'
 import { sessionRpcMethods } from './session-rpc.ts'
+import { projectRpcMethods } from './project-rpc.ts'
 import { blobInfoSchema } from './blobs.ts'
 import { mcpOperationListSchema, mcpOperationHistorySchema, mcpStatusSchema } from './mcp.ts'
 import { mcpResultReadSchema, mcpResultViewSchema, mcpResultExportSchema } from './mcp-results.ts'
@@ -31,6 +33,7 @@ import { mcpResultReadSchema, mcpResultViewSchema, mcpResultExportSchema } from 
 /** Migrated methods share runtime validation and inferred browser types. Add remaining domains here. */
 export const rpcMethods = {
   ...desktopRpcMethods,
+  ...browserHostRpcMethods,
   ...sharedWorkspaceRpcMethods,
   ...uiPreferenceRpcMethods,
   ...promptModeRpcMethods,
@@ -55,6 +58,7 @@ export const rpcMethods = {
   ...turnRpcMethods,
   ...interactionRpcMethods,
   ...sessionRpcMethods,
+  ...projectRpcMethods,
   'mcp.status': { params: z.object({}).strict(), result: mcpStatusSchema },
   'mcp.operations': { params: mcpOperationListSchema, result: mcpOperationHistorySchema },
   'mcp.result.read': { params: mcpResultReadSchema, result: mcpResultViewSchema },

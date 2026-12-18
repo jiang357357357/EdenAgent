@@ -47,6 +47,15 @@ test('a failed pipeline stage survives a successful output filter', options, asy
   assert.equal(result.exitCode, 17, result.stderr)
   assert.equal(result.stdout, 'failure')
 })
+test('login profiles are opt-in and retain the approved directory, non-interactive stdin and pipefail', options, async () => {
+  const command = 'pwd; printf "%s\\n" "$TMPDIR"; shopt -q login_shell && echo login || echo clean; false | cat'
+  const normal = await run(command)
+  const login = await runWslCommand(root, command, distribution!, new AbortController().signal, 15_000, true)
+  assert.equal(login.exitCode, 1, login.stderr)
+  assert.equal(normal.exitCode, 1)
+  assert.match(normal.stdout, /clean\n$/)
+  assert.equal(login.stdout, normal.stdout.replace(/clean\n$/, 'login\n'))
+})
 test('a minimal PATH without bash still executes stdin through the fallback shell', options, async () => {
   const args = wslShellArguments(root, distribution!), script = args[5]!, key = args[8]!
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`

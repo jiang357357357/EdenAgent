@@ -58,7 +58,7 @@ export function convertLegacyContexts(db: DatabaseSync): void {
         const serialized = JSON.stringify(checkpoint), now = Date.now()
         db.prepare('INSERT INTO runtime_checkpoints VALUES(?,?,?) ON CONFLICT(session_id) DO NOTHING').run(id, serialized, now)
         for (const actorId of actors) {
-          db.prepare('INSERT INTO actor_checkpoints VALUES(?,?,?,?) ON CONFLICT(session_id,assistant_id) DO NOTHING').run(id, actorId, serialized, now)
+          db.prepare('INSERT INTO actor_checkpoints VALUES(?,?,?,?) ON CONFLICT(session_id,actor_id) DO NOTHING').run(id, actorId, serialized, now)
         }
         db.prepare("INSERT INTO legacy_runtime_contexts VALUES(?,'prepared',NULL,?) ON CONFLICT(session_id) DO UPDATE SET state='prepared',error=NULL,updated_at=excluded.updated_at").run(id, Date.now())
         db.exec('COMMIT')

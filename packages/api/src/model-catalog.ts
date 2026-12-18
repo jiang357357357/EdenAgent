@@ -6,6 +6,6 @@ export const modelOptionSchema = z.object({ id: z.string(), aiEntityId: id, labe
   isVisionDefault: z.boolean(), contextWindow: z.number().nullable().optional(), selected: z.boolean() })
 export const modelCatalogResultSchema = z.object({ source: z.literal('core'), serviceType: z.literal('ai'),
   vendors: z.record(z.string(), z.object({ name: z.string(), icon: z.string(), models: z.array(z.string()) })),
-  assistant: identity.nullable(), character: identity.nullable(), current: modelOptionSchema.nullable(), vision: modelOptionSchema.nullable(),
+  character: identity.extend({ displayName: z.string() }).nullable(), current: modelOptionSchema.nullable(), vision: modelOptionSchema.nullable(),
   director: modelOptionSchema.nullable().optional(), selectionSource: z.enum(['actors', 'character', 'input']), options: z.array(modelOptionSchema),
-  actors: z.array(z.object({ assistantId: id, assistantName: z.string(), characterId: id, main: modelOptionSchema.nullable(), vision: modelOptionSchema.nullable() })) })
+  actors: z.array(z.object({ actorId: id, actorName: z.string(), characterId: id, main: modelOptionSchema.nullable(), vision: modelOptionSchema.nullable() })) })

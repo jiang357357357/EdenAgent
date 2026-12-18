@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { extensionIconSchema } from './extension-icons.ts'
 import { jsonValue, type JsonValue } from './json.ts'
 
 export const extensionId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/)
@@ -7,8 +8,9 @@ export const extensionPath = z.string().min(1).max(1024).refine(value =>
 export const extensionWhenSchema = z.object({
   sessionAvailable: z.boolean().optional(), sessionRunning: z.boolean().optional(), activeView: z.string().max(256).optional(),
 }).strict()
-const command = z.object({ id: extensionId, title: z.string().min(1).max(128), when: extensionWhenSchema.optional() }).strict()
+const command = z.object({ id: extensionId, title: z.string().min(1).max(128), icon: extensionIconSchema.optional(), when: extensionWhenSchema.optional() }).strict()
 const menu = z.object({ command: extensionId, location: z.enum(['toolbar', 'activity', 'view/title', 'view/item/context', 'editor/context']),
+  icon: extensionIconSchema.optional(),
   view: extensionId.optional(), group: z.string().max(64).default('default'), order: z.number().int().min(-1000).max(1000).default(0),
   when: extensionWhenSchema.optional() }).strict()
 const keybinding = z.object({ command: extensionId, key: z.string().min(1).max(80), when: extensionWhenSchema.optional() }).strict()

@@ -47,7 +47,7 @@ async function host(root, origin, coreBaseUrl) {
 }
 
 async function client(server, origin) {
-  const socket = new WebSocket(`ws://127.0.0.1:${server.port}/rpc`, ['eden-agent-rpc-v2', `eden-agent-token.${server.token}`])
+  const socket = new WebSocket(`ws://127.0.0.1:${server.port}/rpc`, ['eden-agent-rpc-v3', `eden-agent-token.${server.token}`])
   await once(socket, 'open')
   let nextId = 0
   const rpc = (method, params) => new Promise((resolve, reject) => {
@@ -61,7 +61,7 @@ async function client(server, origin) {
     }
     socket.on('message', receive); socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
   })
-  try { await rpc('initialize', { protocolVersion: 2, runtimeOrigin: origin, clientName: 'artifact-test', clientVersion: '1', capabilities: [],
+  try { await rpc('initialize', { protocolVersion: 3, runtimeOrigin: origin, clientName: 'artifact-test', clientVersion: '1', capabilities: [],
     ...(origin === 'mon' ? { coreToken: 'artifact-account' } : {}) }) }
   catch (error) { socket.terminate(); throw error }
   return { rpc, close: () => socket.terminate() }
