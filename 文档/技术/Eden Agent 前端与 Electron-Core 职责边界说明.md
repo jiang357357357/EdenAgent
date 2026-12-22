@@ -1,41 +1,30 @@
 # Eden Agent 前端与 Electron/Core 职责边界
 
-Eden Agent 使用本地单机链路，不扫描随机端口，也不在连接失败后切换到其他主机。
+桌面端使用 Electron 和 React。伊甸园与尘世分别由独立的 TypeScript/Node 服务进程承载。本文描述本机桌面链路，手机网关和远程接入另行配置。
 
-## 默认地址
-
-| 组件 | 默认地址 | 调用方 |
-|---|---|---|
-| Vite Web 开发服务 | `http://127.0.0.1:40091` | Electron 开发窗口或浏览器 |
-| 伊甸园 Rust Agent Server | `http://127.0.0.1:40092` | React renderer（伊甸园模式） |
-| 尘世 Rust Agent Server | `http://127.0.0.1:40093` | React renderer（尘世模式） |
-| Mon Core | `http://127.0.0.1:40011` | 仅伊甸园 Rust Agent Server |
-
-端口和 Core 地址可由项目 `.monconfig`、启动脚本及对应环境变量显式覆盖，但渲染进程不得自行发现服务。
-
-## 职责
-
-- React renderer 负责界面、视图状态和用户交互；它只通过生成的 typed JSON-RPC 客户端及 Blob 端点访问 Agent Server。
-- Electron 负责桌面窗口生命周期、分别启动和监管两个 `eden-agent-server`、选择工作区、屏幕/摄像头捕获，以及向 renderer 交付当前世界的短期 capability token。Electron 不承载 Agent 业务协议，也不代理普通 RPC。
-- 每个 Rust Agent Server 只接受启动时固定的 `runtime_origin`，并各自拥有 SQLite、Blob、模型供应商、权限、作业、技能、插件、连接器和所有外部副作用；数据库带有永久世界标记，错配时故障关闭。
-- Mon Core 保存 Mon 业务实体和设备能力。Agent Server 仅使用内存中的 Core credential 与其通信；Core 数据不会成为 AgentCore 的依赖。
-
-正式调用链：
+## 请求路径
 
 ```text
-React renderer
-  ├─ 伊甸园 WebSocket / Blob ─────> eden-agent-server :40092
-  │                                  ├─ in-process Rust API ──> AgentCore crates
-  │                                  └─ authenticated HTTP ──> Mon Core :40011
-  ├─ 尘世 WebSocket / Blob ───────> eden-agent-server :40093
-  │                                  └─ in-process Rust API ──> AgentCore + 本地模型
-  └─ narrow preload IPC ─────────> Electron（生命周期、媒体、目录选择、能力令牌）
+React 界面 ── preload IPC ── Electron 桌面窗口、目录选择、媒体捕获
+  ├─ /rpc、Blob ── 伊甸园 Agent Server :40092 ── Mon Core :40011
+  └─ /rpc、Blob ── 尘世 Agent Server   :40093
 ```
 
-## 失败与安全边界
+| 组件 | 负责的工作 | 排查入口 |
+| --- | --- | --- |
+| React | 展示会话、发起请求、处理流式事件，使用所选世界的连接 | [前端源码](../../frontend/web/src/) |
+| Electron | 管理桌面窗口，通过受限 IPC 暴露桌面操作 | [开发与运行](../开发与运行.md) |
+| Agent Server | 校验连接和会话，组织角色与运行资料，管理工具、审批、模型调用和会话持久化 | [服务端](../../Server/src/)、[运行时适配](../../packages/runtime-pi/src/) |
+| Mon Core | 提供伊甸园业务数据与设备服务。Agent 通过已验证的连接访问 | [Agent 侧业务适配](../../Server/src/modules/mon/) |
 
-- 两个 `/rpc` 都必须通过 Origin 与各自的短期 capability token 校验；Blob 与实时语音端点使用所在世界的同一能力边界。
-- Electron 只把所请求世界的受管 Server 令牌交给受信 renderer，不写入网页持久存储；前端切换世界时关闭旧 RPC 连接。
-- 两个世界不共享数据库、Blob、日志、插件安装、用户技能、连接器状态或模型密钥。用户显式把两边工作区选择为同一目录时，工作区文件本身仍可能重合。
-- Core 凭据不得进入前端、事件日志、工具参数日志或 AgentCore 上下文。
-- 连接失败应报告对应本机组件未启动、配置错误或端口占用，不进行 UDP 探测、注册表服务发现或公网回退。
+## 启动和隔离
+
+运行 `npm run dev` 时，启动器检查两个世界已有的服务。工作区、世界、版本和令牌匹配时复用服务，只启动缺失的进程。退出时保留原先由 MonPM 管理的服务。开发 Web 端口默认是 `40091`，上图为默认服务端口，实际值以启动配置为准。
+
+两个世界分别维护能力令牌、数据库、Blob 和模型配置。开发数据默认位于 `Data/realms/mon` 与 `Data/realms/local`。用户选择同一个工作区时，两边仍可能操作同一批文件。
+
+## 连接失败时
+
+1. 核对当前世界、端口和进程归属。端口被占用不代表目标服务可用。
+2. 核对客户端与服务端的[协议定义](../../packages/api/src/rpc.ts)。当前 WebSocket 子协议为 `eden-agent-rpc-v3`。[握手入口](../../Server/src/transport/websocket/upgrade.ts)检查子协议与能力令牌，携带 Origin 时还检查允许列表。
+3. 如果会话可用但伊甸园业务失败，单独检查 Core 连接、角色身份和操作权限。诊断记录中不要复制令牌或模型密钥。

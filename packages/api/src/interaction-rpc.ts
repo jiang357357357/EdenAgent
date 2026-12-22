@@ -47,6 +47,8 @@ export const interactionRpcMethods = {
   'command.execution.set': { params: commandExecutionSetSchema, result: commandExecutionInfoSchema },
   'command.terminal.get': { params: terminalGetSchema, result: terminalInfoSchema },
   'command.terminal.set': { params: terminalSetSchema, result: terminalInfoSchema },
+  'permission.memory.get': { params: z.object({}).strict(), result: z.object({ enabled: z.boolean() }).strict() },
+  'permission.memory.set': { params: z.object({ enabled: z.boolean() }).strict(), result: z.object({ enabled: z.boolean() }).strict() },
   'permission.mode.get': { params: z.object({}).strict(), result: permissionModeInfoSchema },
   'permission.mode.set': { params: permissionModeInfoSchema, result: permissionModeInfoSchema },
   'permission.list': { params: permissionListSchema, result: z.array(permissionRequestSchema) },

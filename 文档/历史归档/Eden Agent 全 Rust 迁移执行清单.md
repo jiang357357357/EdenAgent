@@ -1,10 +1,12 @@
 # Eden Agent 全 Rust 迁移执行记录
 
+> 历史归档。本文记录旧 Rust 宿主，所列命令和状态仅适用于当时的实现。当前宿主请查阅[开发与运行](../开发与运行.md)。
+
 状态：架构代码切换完成（不等同于完整产品功能验收）  
 完成日期：2026-08-19  
-目标方案：[Eden Agent 全 Rust 服务端长期架构方案](./Eden Agent%20全%20Rust%20服务端长期架构方案.md)
+目标方案：[Eden Agent 全 Rust 服务端长期架构方案](Eden%20Agent%20全%20Rust%20服务端长期架构方案.md)
 
-> 本文件记录 Python host/sidecar 到单进程 Rust 架构的切换历史。完整产品能力迁移尚按 [Eden Agent 全 Rust 完整功能迁移计划](./Eden Agent%20全%20Rust%20完整功能迁移计划.md) 和 [Eden Agent 归档行为验收矩阵](./Eden Agent%20归档行为验收矩阵.md) 持续验收；不得用本文件中的“完成”替代逐项运行证据。
+> 本文件记录 Python host/sidecar 到单进程 Rust 架构的切换历史。完整产品能力迁移尚按 [Eden Agent 全 Rust 完整功能迁移计划](Eden%20Agent%20全%20Rust%20完整功能迁移计划.md) 和 [Eden Agent 归档行为验收矩阵](Eden%20Agent%20归档行为验收矩阵.md) 持续验收；不得用本文件中的“完成”替代逐项运行证据。
 
 ## 1. 最终结论
 

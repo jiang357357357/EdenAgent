@@ -1,5 +1,7 @@
 # Eden Agent eden-agent-provider 模块边界与拆分说明
 
+> 历史归档。本文记录旧 Rust 宿主，所列命令和状态仅适用于当时的实现。当前宿主请查阅[开发与运行](../开发与运行.md)。
+
 ## 定位
 
 `eden-agent-provider` 是 Server 内的模型供应商适配层。它实现 AgentCore 的

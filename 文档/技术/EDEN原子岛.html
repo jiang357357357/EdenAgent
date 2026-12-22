@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDEN · 原子岛交互原型</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;--ink:#342942;--muted:#736c7f;--paper:#fffcf5ed;--soft:#8361c512;--purple:#704daf;--solid:#7955b6;--line:#5b467020;--edge:#ffffffd9;--green:#298162;--amber:#9b5512;--sky:#eae4fd;--sun:#ffe7ce;--sea:#c4e1ed;color:var(--ink);font:14px/1.6 "Microsoft YaHei UI",system-ui,sans-serif}
+body.dark{--ink:#fcf6ff;--muted:#c4bbce;--paper:#262233ee;--soft:#bba3ff1d;--purple:#c5acff;--line:#ffffff21;--edge:#ffffff30;--green:#7ae7bb;--amber:#ffbc83;--sky:#292243;--sun:#674561;--sea:#17374a;color-scheme:dark}
+#sky{position:fixed;inset:0;background:radial-gradient(ellipse at 96% 80%,var(--sun),transparent 64%),radial-gradient(ellipse at 7% 0,var(--sea),transparent 68%),var(--sky);overflow:hidden}
+#sky:before,#sky:after{content:"";position:absolute;width:145vw;height:82vw;left:-33vw;top:52vh;border-radius:50%;border:1px solid #fff6;transform:rotate(-14deg);box-shadow:0 -20px 90px #fff2,inset 0 20px 90px #fff2}
+#sky:after{transform:rotate(15deg);left:-6vw;top:57vh}
+button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;height:36px;transition:background .17s,transform .17s}
+button:hover{background:var(--soft);color:var(--purple)}button:active{transform:scale(.94)}:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,nav{position:fixed;display:flex;align-items:center;gap:6px}
+header{inset:22px 3vw auto;justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}header b{letter-spacing:3px;font-size:13px}
+small,.quiet{color:var(--muted);font-size:12px}
+nav,#island{background:var(--paper);border:1px solid var(--edge);box-shadow:0 22px 52px -16px #31204f49,0 4px 12px #45325913;backdrop-filter:blur(24px) saturate(150%)}
+nav{bottom:28px;left:50%;transform:translateX(-50%);max-width:94vw;justify-content:center;width:max-content;border-radius:25px;flex-wrap:wrap;padding:6px;gap:2px;box-shadow:0 8px 30px #31204f15}
+nav button{font-size:13px}nav [aria-pressed=true],.primary,.primary:hover{background:var(--solid);color:white}
+#island{position:fixed;left:50%;top:16%;transform:translateX(-50%);border-radius:36px;overflow:hidden;transition:width .34s cubic-bezier(.2,.88,.25,1.12),height .32s cubic-bezier(.2,.88,.25,1),border-radius .25s;width:220px;height:66px}
+#content{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-height:calc(100dvh - 22px);overflow:auto;scrollbar-width:thin}
+.row{display:flex;align-items:center;gap:10px}.top{padding:10px 12px;height:64px;cursor:grab;touch-action:none;user-select:none;white-space:nowrap}
+.top:active{cursor:grabbing}.grow{flex:1;min-width:0}.divider{width:1px;height:21px;background:var(--line)}
+.icon{height:40px;width:40px;flex:none;padding:0;position:relative}
+.avatar{width:42px;height:42px;position:relative;background:linear-gradient(145deg,#cfcbff,#8567cc);border-radius:50%;flex:none;box-shadow:inset 0 1px 3px #fff8}
+.avatar svg{width:40px;height:40px}.avatar:after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:#46aa87;box-shadow:0 0 0 2px var(--paper)}
+.badge{position:absolute;top:0;right:0;border-radius:15px;background:#327859;color:white;min-width:17px;font:600 11px/17px system-ui}
+.copy{display:grid;line-height:1.5;flex:1;min-width:0}.copy>*{overflow:hidden;text-overflow:ellipsis}.copy b{font-weight:600}
+.enter{animation:appear .28s ease-out both}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}}
+.panel{padding:5px 18px 17px}.panel p{margin:7px 0 15px;overflow-wrap:anywhere}.panel .row{justify-content:flex-end}
+form{padding:5px 6px 5px 13px;border-radius:24px;background:var(--soft);display:flex;align-items:center}
+input{width:0;flex:1;outline:none!important}form:focus-within{box-shadow:0 0 0 1px var(--purple)}
+form button{width:34px;height:34px;padding:0}
+.msg{max-height:115px;overflow:auto;scrollbar-width:thin;white-space:pre-wrap}
+#list button{width:100%;text-align:left;justify-content:flex-start;height:55px;border-radius:15px;gap:12px}
+#list svg{color:var(--purple)}.danger{background:#db4654;color:white}.danger:hover{color:white;background:#bf354a}
+.wave{display:flex;align-items:center;gap:3px;height:32px;color:var(--purple)}
+.wave i{height:24px;width:3px;border-radius:4px;background:currentColor;animation:bar .52s ease-in-out infinite alternate}
+@keyframes bar{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
+.track{height:5px;border-radius:4px;background:var(--soft);overflow:hidden;margin:2px 0 9px}
+.track div{height:100%;background:linear-gradient(90deg,#ae8cea,#7552bf);border-radius:4px;transition:width .4s}
+.pulse{color:var(--purple);animation:pulse 1.3s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+@media(max-width:620px){header{top:10px}nav{bottom:12px}nav button{padding:0 9px;height:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<body>
+<div id="sky"></div>
+<header><b>EDEN　<small>原子岛 · 交互演示</small></b><div id="tools"></div></header>
+<nav aria-label="演示状态"></nav>
+<section id="island" aria-label="原子岛"><div id="content"></div></section>
+<script>
+const $=s=>document.querySelector(s), island=$('#island'),content=$('#content')
+const paths={
+voice:'M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4',
+bell:'M5 10a7 7 0 1 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7m5 10q2 3 4 0',
+chat:'M20 14v3a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4h4m6 0 1-1q3-2 4 2L12 15l-4 1 1-4Z',
+up:'M12 20V4m-7 7 7-7 7 7',close:'m6 9 6 6 6-6',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1',
+mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Zm-4 6a7 7 0 0 0 14 0m-7 7v3',
+off:'m3 3 18 18M5 12a7 7 0 0 0 11 6m-4 1v3M9 9v3a3 3 0 0 0 5 2M10 4a3 3 0 0 1 5 2v4m4 2v1',
+end:'M2 14Q12 4 22 14l-3 4-4-3v-2H9v2l-4 3Z',
+check:'m5 12 5 5L20 7',lock:'M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3',
+task:'M4 4h16v16H4Zm4 5h8m-8 5h5',reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7'}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+const btn=(a,k,t,cls='')=>'<button class="icon '+cls+'" data-a="'+a+'" title="'+t+'" aria-label="'+t+'">'+icon(k)+'</button>'
+const face='<button class="avatar" data-a="聊天" title="快速聊天" aria-label="快速聊天"><svg viewBox="0 0 40 40"><ellipse cx="20" cy="8" rx="9" ry="3" stroke="white"/><rect x="5" y="13" width="30" height="21" rx="10" fill="#fffaf3" stroke="none"/><path d="M14 21v4m12-4v4" stroke="#49376e" stroke-width="3"/><path d="M18 27q2 2 4 0" stroke="#967ac9"/></svg></button>'
+const modes=['待机','聊天','通话','思考','任务','审批','通知','完成','异常']
+$('nav').innerHTML=modes.map(m=>'<button data-a="'+m+'">'+m+'</button>').join('')
+let mode='待机',hover=false,drag,blocked=false,muted=false,start=0,progress=38,unread=3,done='已生成桌面预览图',last='',timer,leave
+let pos=null
+function tools(){$('#tools').innerHTML=btn('reset','reset','恢复位置')+btn('theme',document.body.classList.contains('dark')?'sun':'moon','切换主题')}
+tools()
+const copy=(name,desc)=>'<span class="copy enter"><b>'+name+'</b><small>'+desc+'</small></span>'
+const close=btn('待机','close','收起')
+const panel=s=>'<div class="panel enter">'+s+'</div>'
+function place(w=island.offsetWidth,h=island.offsetHeight){
+ const x=pos?.x??innerWidth/2,y=pos?.y??Math.max(70,innerHeight*.16)
+ island.style.left=Math.max(w/2+10,Math.min(innerWidth-w/2-10,x))+'px'
+ island.style.top=Math.max(10,Math.min(innerHeight-h-10,y))+'px'
+}
+function render(){
+ clearInterval(timer)
+ let w=352,top=face,body=''
+ if(mode==='待机'){
+   w=hover?308:238
+   top+=(hover?copy('普拉娜','在线'):'')+'<i class="divider"></i>'+btn('聊天','chat','快速聊天')+btn('通话','voice','语音通话')+'<i class="divider"></i>'+btn('通知','bell','查看动态').replace('</button>',(unread?'<span class="badge">'+unread+'</span>':'')+'</button>')
+ }else if(mode==='聊天'){
+   w=372;top+=copy('普拉娜','快速聊天')+btn('通话','voice','语音通话')+close
+   body=panel('<p class="msg"></p><form><input maxlength="1000" aria-label="消息" placeholder="输入消息…" autocomplete="off"><button class="primary" title="发送" aria-label="发送">'+icon('up')+'</button></form>')
+ }else if(mode==='通话'){
+   w=320
+   top+=copy('普拉娜','<span id="time"></span>')+(muted?'<small>已静音</small>':'<span class="wave">'+Array.from({length:9},(_,i)=>'<i style="animation-delay:-'+(i*0.173%1)+'s"></i>').join('')+'</span>')+btn('mute',muted?'off':'mic',muted?'取消静音':'静音',muted?'primary':'')+btn('end','end','挂断','danger')
+ }else if(mode==='任务'){
+   top+=copy('正在生成预览图','<span id="percent"></span>')+close
+   body=panel('<div class="track"><div></div></div><small>桌面布局 · preview.png</small>')
+ }else if(mode==='审批'){
+   top+=copy('等待批准','普拉娜 · 文件操作')+close
+   body=panel('<p>覆盖项目里的 <b>preview.png</b>？</p><div class="row"><button data-a="拒绝">拒绝</button><button class="primary" data-a="允许">仅允许这次</button></div>')
+ }else if(mode==='通知'){
+   top+=copy('最近动态','3 条记录')+close
+   body=panel('<div id="list">'+[['审批','lock','普拉娜请求覆盖文件','preview.png'],['任务','task','桌面布局预览','正在生成'],['聊天','chat','普拉娜','老师，今天想先做什么？']].map(([a,k,t,d])=>'<button data-a="'+a+'">'+icon(k)+copy(t,d)+'</button>').join('')+'</div>')
+ }else if(mode==='思考'){
+   w=260;top+=copy('普拉娜','<span class="pulse">正在思考 · · ·</span>')+close
+ }else if(mode==='完成'){
+   w=308;top+='<span style="color:var(--green)">'+icon('check')+'</span>'+copy(done,'刚刚')+close
+ }else{
+   top+=copy('连接中断','请检查网络后重试')+'<button class="primary" data-a="任务">重试</button>'+close
+ }
+ w=Math.min(w,innerWidth-24)
+ content.style.width=w+'px'
+ content.innerHTML='<div class="row top">'+top+'</div>'+body
+ if(mode==='聊天'){
+  $('.msg').textContent=last?'你　'+last+'\n普拉娜　收到啦，老师。':'老师，今天想先做什么？'
+  $('input').value=draft;$('input').focus({preventScroll:true});$('.msg').scrollTop=$('.msg').scrollHeight
+ }
+ if(mode==='通话'){
+  const tick=()=>{const t=Math.floor((Date.now()-start)/1000);$('#time').textContent=[Math.floor(t/60),t%60].map(x=>String(x).padStart(2,'0')).join(':')}
+  tick();timer=setInterval(tick,500)
+ }
+ if(mode==='任务'){
+  const tick=()=>{$('#percent').textContent=progress+'%';$('.track div').style.width=progress+'%'}
+  tick();timer=setInterval(()=>{progress+=2;if(progress>100)go('完成');else tick()},500)
+ }
+ const h=content.offsetHeight+2
+ island.style.width=w+2+'px';island.style.height=h+'px';island.style.borderRadius=h>66?'26px':'34px'
+ place(w+2,h)
+ document.querySelectorAll('nav button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.a===mode))
+}
+let draft=''
+function go(a){
+ clearTimeout(leave)
+ if(a==='theme'){document.body.classList.toggle('dark');tools();return}
+ if(a==='reset'){pos=null;place();return}
+ if(a==='mute'){muted=!muted;render();return}
+ if(a==='通话'){start=Date.now();muted=false}
+ if(a==='通知')unread=0
+ if(a==='任务')progress=38
+ if(a==='完成')done='已生成桌面预览图'
+ if(a==='允许'||a==='拒绝'||a==='end'){
+  done=a==='允许'?'已允许本次操作':a==='拒绝'?'已拒绝本次操作':'通话已结束';a='完成'
+ }
+ hover=false;mode=a;render()
+}
+document.addEventListener('input',e=>draft=e.target.value)
+document.addEventListener('submit',e=>{e.preventDefault();if(draft.trim()){last=draft.trim();draft='';render()}})
+document.addEventListener('click',e=>{
+ if(blocked)return
+ const a=e.target.closest('[data-a]')?.dataset.a
+ if(a)go(a)
+ else if(!island.contains(e.target)&&!e.target.closest('nav,header')&&mode!=='通话')go('待机')
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode!=='通话')go('待机')})
+island.onpointerenter=e=>{
+ clearTimeout(leave)
+ if(e.pointerType==='mouse'&&mode==='待机'&&!hover&&!drag)leave=setTimeout(()=>{if(!drag&&mode==='待机'){hover=true;render()}},180)
+}
+island.onpointerleave=()=>{clearTimeout(leave);if(hover&&!drag)leave=setTimeout(()=>{hover=false;render()},250)}
+island.onpointerdown=e=>{
+ if(!e.target.closest('.top')||e.button!==0)return
+ clearTimeout(leave)
+ const r=island.getBoundingClientRect()
+ drag={dx:r.left+r.width/2-e.clientX,dy:r.top-e.clientY,x:e.clientX,y:e.clientY}
+}
+window.onpointermove=e=>{
+ if(!drag||(!blocked&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5))return
+ blocked=true;pos={x:e.clientX+drag.dx,y:e.clientY+drag.dy};place()
+}
+window.onpointercancel=window.onpointerup=()=>{
+ if(drag&&blocked){
+  if(Math.abs(pos.x-innerWidth/2)<30)pos.x=innerWidth/2
+  if(pos.y<38)pos.y=10
+  place();setTimeout(()=>blocked=false,0)
+ }
+ drag=null
+}
+window.onresize=render
+render()
+</script>
+</body></html>

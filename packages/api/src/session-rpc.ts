@@ -9,6 +9,7 @@ import { replyTimerSnapshotSchema } from './session-timing.ts'
 import { directorRunSchema } from './director.ts'
 
 export const sessionSummarySchema = z.object({
+  channelPeer: z.object({ accountId: z.string(), targetId: z.string(), name: z.string().optional(), avatarUrl: z.string().optional() }).optional(),
   id: z.string().uuid(), title: z.string(), titleSource: z.string(),
   projectId: z.string().uuid().optional(),
   projectRevision: z.string().regex(/^\d+$/).optional(),

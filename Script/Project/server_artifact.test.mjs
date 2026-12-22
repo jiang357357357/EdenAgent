@@ -95,7 +95,7 @@ test('built dual hosts isolate sessions and blobs and preserve local state after
   assert.equal((await localClient.rpc('skill.catalog_status', {})).error, null)
   for (const connection of [localClient, monClient]) {
     const skills = await connection.rpc('skill.list', {})
-    assert.deepEqual(skills.map(skill => skill.name).sort(), ['character-stickers', 'cua-computer-use', 'eden-browser', 'eden-contact', 'eden-memory', 'eden-reminders', 'eden-self-awake', 'eden-shared-library', 'eden-workspace', 'video-context', 'web-research'])
+    assert.deepEqual(skills.map(skill => skill.name).sort(), ['browser','character-stickers','contact','cua-computer-use','douyin','environment-doctor','esp32','memory','reminders','self-awake','shared-library','ui-development','video-context','web-research','workspace'])
     assert.ok(skills.every(skill => skill.content === null))
   }
   localClient.close(); await local.close()

@@ -11,18 +11,22 @@ const background = z
   })
   .strict()
 export const baseThemeSchema = z.enum([
-  "night", "cream", "peach", "sage", "lavender", "sky", "pink", "teal", "white", "navy", "forest",
+  "night", "cream", "peach", "sage", "lavender", "sky", "pink", "teal", "white", "gray", "navy", "forest",
 ])
 export type BaseTheme = z.infer<typeof baseThemeSchema>
-export const accentThemeSchema = z.enum(["mist", "blue", "mint", "rose", "amber"])
+export const accentThemeSchema = z.enum(["mist", "blue", "mint", "rose", "amber", "graphite"])
 export type AccentTheme = z.infer<typeof accentThemeSchema>
 export const DEFAULT_PANEL_OPACITY = 85
+export const DEFAULT_APPEARANCE = {
+  baseTheme: "gray", accentTheme: "graphite", backgroundMode: "wallpaper",
+  chatFontScale: 100, componentFontScale: 100, panelOpacity: DEFAULT_PANEL_OPACITY,
+} as const
 export const panelOpacitySchema = z.number().int().min(0).max(100).default(DEFAULT_PANEL_OPACITY)
 const appearance = z
   .object({
-    baseTheme: baseThemeSchema.default("night"),
-    backgroundMode: z.enum(["theme", "wallpaper"]).default("wallpaper"),
-    accentTheme: accentThemeSchema.default("mist"),
+    baseTheme: baseThemeSchema.default(DEFAULT_APPEARANCE.baseTheme),
+    backgroundMode: z.enum(["theme", "wallpaper"]).default(DEFAULT_APPEARANCE.backgroundMode),
+    accentTheme: accentThemeSchema.default(DEFAULT_APPEARANCE.accentTheme),
     chatFontScale: z.number().int().min(80).max(140),
     componentFontScale: z.number().int().min(80).max(140),
     panelOpacity: panelOpacitySchema,

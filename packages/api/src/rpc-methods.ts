@@ -2,7 +2,6 @@ import { uiPreferenceRpcMethods } from './ui-preferences.ts'
 import { desktopRpcMethods } from './desktop-control.ts'
 import { browserHostRpcMethods } from './browser-host-rpc.ts'
 import { promptModeRpcMethods } from './prompt-mode.ts'
-import { memoryModelRpcMethods } from './memory-model.ts'
 import { sharedWorkspaceRpcMethods } from './shared-workspace-rpc.ts'
 import { connectionRpcMethods } from './connection-rpc.ts'
 import { migrationRpcMethods } from './migration-rpc.ts'
@@ -21,6 +20,7 @@ import { connectorRpcMethods } from './connector-rpc.ts'
 import { memoRpcMethods } from './memo-rpc.ts'
 import { mediaRpcMethods } from './media-rpc.ts'
 import { voiceRpcMethods } from './voice-rpc.ts'
+import { deviceRpcMethods } from './device-rpc.ts'
 import { modelRpcMethods } from './model-rpc.ts'
 import { interactionRpcMethods } from './interaction-rpc.ts'
 import { turnRpcMethods } from './turn-rpc.ts'
@@ -37,7 +37,6 @@ export const rpcMethods = {
   ...sharedWorkspaceRpcMethods,
   ...uiPreferenceRpcMethods,
   ...promptModeRpcMethods,
-  ...memoryModelRpcMethods,
   ...migrationRpcMethods,
   ...connectionRpcMethods,
   ...operationRpcMethods,
@@ -55,6 +54,7 @@ export const rpcMethods = {
   ...mediaRpcMethods,
   ...voiceRpcMethods,
   ...modelRpcMethods,
+  ...deviceRpcMethods,
   ...turnRpcMethods,
   ...interactionRpcMethods,
   ...sessionRpcMethods,

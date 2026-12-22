@@ -196,7 +196,7 @@ export type { CommittedSpeechChunk, SpeechStreamCursor, SpeechStreamUpdate } fro
 export { baseThemeSchema, type BaseTheme } from "./ui-preferences.ts"
 
 export { replyLengthSchema } from "./ui-preferences.ts"
-export { DEFAULT_PANEL_OPACITY, panelOpacitySchema } from "./ui-preferences.ts"
+export { DEFAULT_APPEARANCE, DEFAULT_PANEL_OPACITY, panelOpacitySchema } from "./ui-preferences.ts"
 export { OperationFailure } from './operation-failure.ts'
 export { promptModeSchema, promptModeConfigSchema, promptModeUpdateSchema } from './prompt-mode.ts'
 export type { PromptMode, PromptModeConfig } from './prompt-mode.ts'
@@ -223,8 +223,6 @@ export { PLUGIN_UI_API_VERSION, PLUGIN_UI_MODULE_MAX_BYTES, pluginUiSlots, exten
 export type { PluginUiDocument, PluginUiModule, PluginUiCall, PluginUiContext, PluginUiReport, PluginUiDiagnostic } from './plugin-ui.ts'
 export { extensionContributionsSchema, extensionStateRequestSchema, extensionStateResultSchema, extensionTreeItemSchema } from './extension-contributions.ts'
 export type { ExtensionContributions, ExtensionWhen, ExtensionTreeItem } from './extension-contributions.ts'
-export { memoryModelStatusSchema } from './memory-model.ts'
-export type { MemoryModelStatus } from './memory-model.ts'
 export { douyinChannelIdentitySchema, douyinTurnSchema, douyinStatusSchema } from './douyin-channel.ts'
 export type { DouyinStatus } from './douyin-channel.ts'
 export type { DouyinTurn } from './douyin-channel.ts'

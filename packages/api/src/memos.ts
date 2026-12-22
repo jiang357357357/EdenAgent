@@ -4,7 +4,12 @@ import { jsonValue } from './json.ts'
 export const memoIntegerSchema = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
   .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
 export const memoIdSchema = z.object({ id: memoIntegerSchema.refine(value => value > 0) }).strict()
-export const memoDeliveryPolicySchema = z.object({ channel: z.enum(['auto', 'qq', 'email', 'device', 'app']) }).strict()
+export const memoDeliveryPolicySchema = z.object({
+  channel: z.enum(['auto', 'qq', 'email', 'device', 'app']),
+  deviceId: z.number().int().positive().optional(),
+  deviceAction: z.enum(['call.start', 'message.send', 'notification.show']).optional(),
+}).strict().refine(p => (!p.deviceId && !p.deviceAction) || (p.channel === 'device' && !!p.deviceId),
+  '指定设备动作时必须选择 device 渠道和设备编号')
 const fields = {
   delivery: memoDeliveryPolicySchema.optional(),
   title: z.string().trim().min(1).max(1000), content: z.string().max(64000),

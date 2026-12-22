@@ -1,5 +1,7 @@
 # Eden Agent Hearts of Iron IV 观察连接器
 
+> 历史归档。原游戏连接器已移除。当前宿主请查阅[开发与运行](../开发与运行.md)。
+
 ## 结论
 
 Hearts of Iron IV 使用可安装的独立只读连接器。游戏侧 Mod 通过原生 `log`

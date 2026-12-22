@@ -1,5 +1,7 @@
 # Eden Agent Rust 运行与故障恢复手册
 
+> 历史归档。本文记录旧 Rust 宿主，所列命令和状态仅适用于当时的实现。当前宿主请查阅[开发与运行](../开发与运行.md)。
+
 状态：源码基线；涉及构建和运行的命令必须在对应变更获得验证授权后执行。  
 适用架构：Electron + React + 单进程 `eden-agent-server` + 进程内 AgentCore crates。
 
@@ -10,7 +12,7 @@
 - 默认 Agent Server：`127.0.0.1:40092`；默认 Web 开发服务：`127.0.0.1:40091`。
 - 模型由 `EDEN_AGENT_MODEL=provider/model` 及对应 provider 的 Base URL/API Key 配置。
 - Mon 业务能力需要 `MON_CORE_BASE_URL` 与仅保存在进程内存中的 `MON_CORE_TOKEN`。
-- 终端默认使用经过启动探测的 OS 沙箱；缺少沙箱时拒绝执行，并显示原因。用户可在权限菜单明确开启本机执行，审批策略独立生效；MCP stdio 与技能代码仍要求沙箱。详见[终端执行边界](../../Server/docs/command-execution.md)。
+- 终端默认使用经过启动探测的 OS 沙箱；缺少沙箱时拒绝执行，并显示原因。用户可在权限菜单明确开启本机执行，审批策略独立生效；MCP stdio 与技能代码仍要求沙箱。详见[终端执行边界](../../Archive/2026-09-09-rust-runtime/Server/docs/command-execution.md)。
 
 主要持久路径可由环境变量覆盖：
 

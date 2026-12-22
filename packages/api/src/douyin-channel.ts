@@ -23,6 +23,7 @@ export const douyinImageSchema = z.object({ mime: z.enum(['image/png', 'image/jp
 export const douyinChannelIdentitySchema = z.object({ user_id: z.string().min(1), account_id: uid,
   binding_id: z.uuid(), character_id: z.number().int().positive() }).strict()
 export const douyinTurnSchema = douyinChannelIdentitySchema.extend({ schema_version: z.literal('douyin-turn.v2'),
+  peer: z.object({ name: z.string().max(200).optional(), avatarUrl: z.string().max(2048).optional() }).strict().optional(),
   kind: z.enum(['private', 'group', 'stranger']), target_id: uid, sender_id: uid,
   message_id: z.string().min(1).max(128), text: z.string().trim().min(1).max(4000), image: douyinImageSchema.optional(),
   reply_length: replyLengthSchema.optional(), video: douyinVideoSchema.optional(), gallery: douyinGallerySchema.optional() }).strict()

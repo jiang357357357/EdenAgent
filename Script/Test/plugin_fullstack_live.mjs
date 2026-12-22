@@ -21,7 +21,7 @@ const summary = { model: { provider: model.provider, id: model.id, endpoint: new
 try {
   await mkdir(workspace); await mkdir(data); await mkdir(evidence, { recursive: true })
   await writeFile(path.join(workspace, 'backend-contract.md'), `# 当前宿主的组合插件协议
-前端请读取 eden-ui-development 技能和 manage_ui_plugins.describe 获取真实 SDK。
+前端请读取 ui-development 技能和 manage_ui_plugins.describe 获取真实 SDK。
 plugin.json 的 components 可以同时声明 ui 和 runtimes。MCP stdio 运行时条目为 {"id":"backend","kind":"mcp_stdio","manifest":"runtime.json","enabledByDefault":true}。
 runtime.json 为 {"schemaVersion":1,"command":"node","args":["/package/backend.mjs",${JSON.stringify(data)}],"cwd":"."}。
 插件权限声明 {"capability":"process.execute","resource":"node","access":"execute","required":true,"description":"运行待办后端"}。安装默认不授予此权限，验收执行器会检查后单独批准，不要绕过授权。

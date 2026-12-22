@@ -1,3 +1,4 @@
+import { inboxSchema } from './schema/inbox.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { sessionSchema } from './schema/session.ts'
 import { capabilitySchema } from './schema/capability.ts'
@@ -23,6 +24,7 @@ import { qqSharedSchema } from './schema/qq-shared.ts'
 import { extensionStateSchema } from './schema/extension-state.ts'
 import { connectorSharingSchema } from './schema/connector-sharing.ts'
 import { questionToolSchema } from './schema/question-tool.ts'
+import { voiceChannelSchema } from './schema/voice-channel.ts'
 import { douyinChannelSchema } from './schema/douyin-channel.ts'
 import { douyinToolUploadsSchema } from './schema/douyin-tool-uploads.ts'
 import { douyinVideoAnalysisSchema } from './schema/douyin-video-analysis.ts'
@@ -188,6 +190,8 @@ export const migrations: readonly string[] = [
   checkpointEntriesSchema,
   projectsSchema,
   actorIdentitySchema,
+  voiceChannelSchema,
+  inboxSchema,
 ]
 
 export const databaseSchemaVersion = migrations.length

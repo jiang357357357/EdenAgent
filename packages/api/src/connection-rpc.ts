@@ -10,6 +10,7 @@ export const initializeResultSchema = z.object({
 export type InitializeResult = z.infer<typeof initializeResultSchema>
 export const connectionRpcMethods = { initialize: { params: initializeSchema, result: initializeResultSchema } } as const
 export const rpcNotifications = {
+  'inbox.changed': z.object({ runtimeOrigin: runtimeOriginSchema }).strict(),
   'desktop.reminder.changed': z.object({ runtimeOrigin: runtimeOriginSchema }).strict(),
   'session.event': sessionEventSchema,
   'session.discovered': z.object({ sessionId: z.string().uuid(), afterSeq: z.string().regex(/^\d+$/) }).strict(),

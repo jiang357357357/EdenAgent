@@ -336,6 +336,8 @@ export interface RpcMethodMap {
   "message.delete": { params: { sessionId: SessionId; messageId: string; scope?: "message" | "reply" }; result: { sessionId: SessionId; messageId: string; deleted: true; messageIds?: string[] } }
   "message.reply.read": { params: { sessionId: SessionId; messageId: string }; result: { sessionId: SessionId; messageId: string; messageIds: string[]; text: string } }
   "permission.list": { params: PermissionListParams; result: PermissionRequestInfo[] }
+  "permission.memory.get": { params: Record<string, never>; result: { enabled: boolean } }
+  "permission.memory.set": { params: { enabled: boolean }; result: { enabled: boolean } }
   "permission.mode.get": { params: Record<string, never>; result: { mode: "restricted" | "full_access" | "takeover" } }
   "command.execution.get": { params: Record<string, never>; result: CommandExecutionInfo }
   "command.execution.set": { params: CommandExecutionSetParams; result: CommandExecutionInfo }
