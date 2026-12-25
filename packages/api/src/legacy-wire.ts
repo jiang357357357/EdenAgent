@@ -60,7 +60,7 @@ export type SessionTitleParams = { sessionId: SessionId, title: string, };
 
 export type SessionCompactParams = { sessionId: SessionId, instructions: string, };
 
-export type SessionListParams = { limit: number, includeClosed: boolean, };
+export type SessionListParams = { limit: number, includeClosed: boolean, compactParticipants?: boolean, };
 
 export type SessionStatus = "active" | "closed";
 
@@ -202,7 +202,7 @@ export type PermissionDecision = "once" | "always" | "deny";
 
 export type PermissionResolveParams = { requestId: PermissionRequestId, decision: PermissionDecision, message?: string | null, };
 
-export type PermissionListParams = { sessionId?: SessionId | null, };
+export type PermissionListParams = { sessionId?: SessionId | null, pendingOnly?: boolean };
 
 export type PermissionRequestInfo = { id: PermissionRequestId, sessionId: SessionId, turnId: TurnId, operationId: OperationId, capability: string, resource: string, state: string, request: JsonValue, createdAt: bigint, };
 

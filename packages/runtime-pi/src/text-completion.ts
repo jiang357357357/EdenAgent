@@ -8,6 +8,7 @@ export interface TextCompletionRequest {
   systemPrompt: string
   text: string
   signal: AbortSignal
+  onUsage?: (usage: JsonValue) => Promise<void>
   record(snapshot: JsonValue): Promise<void>
 }
 
@@ -36,6 +37,10 @@ export async function completeText(request: TextCompletionRequest): Promise<stri
   })
   if (recordingFailed) throw new Error('Model request persistence failed', { cause: recordingError })
   request.signal.throwIfAborted()
+  if (request.onUsage && response.usage) {
+    const { input, output, cacheRead, cacheWrite } = response.usage
+    await request.onUsage({ input, output, cacheRead, cacheWrite })
+  }
   if (response.stopReason !== 'stop') throw new TextCompletionError('Model did not complete a text response')
   if (response.content.some(block => block.type !== 'text' && block.type !== 'thinking')) throw new TextCompletionError('Model returned non-text content')
   const text = response.content.filter(block => block.type === 'text').map(block => block.text).join('\n')

@@ -15,6 +15,7 @@ async function host(root, origin, coreBaseUrl) {
   const child = fork(artifact, [], { cwd: root, execArgv: [], stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     env: { PATH: process.env.PATH, EDEN_AGENT_RUNTIME_ORIGIN: origin, EDEN_AGENT_DATA_ROOT: path.join(root, origin),
       EDEN_AGENT_CAPABILITY_TOKEN: token, EDEN_AGENT_PORT: '0', EDEN_AGENT_OS_PORT: '0', EDEN_AGENT_LOG_FORMAT: 'json',
+      EDEN_AGENT_SPAWN_MS: String(Date.now()),
       ...(coreBaseUrl ? { MON_CORE_BASE_URL: coreBaseUrl } : {}) } })
   let stderr = '', stdout = ''
   child.stderr.on('data', data => { stderr = (stderr + data).slice(-8000) })
@@ -30,6 +31,7 @@ async function host(root, origin, coreBaseUrl) {
     finally { clearTimeout(timer) }
   }
   try {
+    let timing
     const port = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Artifact startup timeout: ${stderr}`)), 15000)
       child.once('exit', () => { clearTimeout(timer); reject(new Error(`Artifact exited before listening: ${stderr}`)) })
@@ -38,10 +40,17 @@ async function host(root, origin, coreBaseUrl) {
         const lines = stdout.split('\n'); stdout = lines.pop()
         for (const line of lines) {
           let event; try { event = JSON.parse(line) } catch { continue }
+          if (event.event === 'server.startup.timing' && event.area === 'process') timing = event
           if (event.event === 'server.listening') { clearTimeout(timer); resolve(event.port) }
         }
       })
     })
+    assert.equal(timing?.origin, origin)
+    for (const phase of ['spawn', 'entryImports', 'diagnostics', 'configModule', 'config', 'runtimeModules', 'startServer']) {
+      assert.ok(timing.stagesMs[phase] >= 0, phase)
+    }
+    const stages = Object.values(timing.stagesMs)
+    assert.ok(Math.abs(stages.reduce((sum, ms) => sum + ms, 0) - timing.totalMs) <= (stages.length + 1) / 2)
     return { port, token, close }
   } catch (error) { child.kill('SIGKILL'); await exit; throw error }
 }

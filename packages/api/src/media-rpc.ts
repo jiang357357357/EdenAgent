@@ -3,7 +3,7 @@ import { mediaListSchema, mediaResolveSchema, mediaRequestInfoSchema } from './m
 import { desktopReminderListSchema, desktopReminderIdSchema, desktopReminderSchema } from './notifications.ts'
 const seq = z.number().int().positive()
 export const mediaRpcMethods = {
-  'inbox.list': { params: z.object({ before: seq.optional(), filter: z.enum(['all','session','memo','desktop']).default('all') }),
+  'inbox.list': { params: z.object({ before: seq.optional(), filter: z.enum(['all','session','memo','desktop']).default('all'), countOnly: z.boolean().optional() }),
     result: z.object({ unread: z.number().int(), through: z.number().int(), more: z.boolean(), items: z.array(z.object({
       seq, kind: z.enum(['desktop','memo','session']), title: z.string(), body: z.string(), createdAt: z.number(),
       read: z.boolean(), sessionId: z.string().nullable(),

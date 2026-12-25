@@ -79,10 +79,25 @@ test('workbench follows conversation content, pauses on scroll-up and preserves 
     const atBottom = () => evaluate(`(e => e && e.clientHeight > 0 && e.scrollTop > 0 &&
       e.scrollHeight - e.clientHeight - e.scrollTop <= 1)(${scroller})`)
     await openSession()
-    await until(async () => (await states()).length === 2)
+    // The workbench toolbar slot can be shared by multiple session tabs.
+    const assertToggles = async expected => {
+      const values = await states()
+      assert.ok(values.length > 0)
+      assert.deepEqual([...new Set(values)], [expected])
+    }
     await until(() => evaluate(`${scroller}?.innerText.includes('历史末尾')`))
     await until(atBottom)
     const top = () => evaluate(`${scroller}.scrollTop`)
+    // The browser can deliver a queued scroll after a second layout has
+    // increased the gap, with no upward movement by the reader.
+    await evaluate(`(e => {
+      const spacer = e.firstElementChild.lastElementChild
+      spacer.style.height = (spacer.offsetHeight + 80) + 'px'
+      e.dispatchEvent(new Event('scroll'))
+    })(${scroller})`)
+    await until(atBottom)
+    await evaluate(`${scroller}.firstElementChild.lastElementChild.style.height = '220px'`)
+    await until(atBottom)
     const wheel = async deltaY => {
       const point = await evaluate(`(e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })(${scroller})`)
       await browser.command('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: 0, deltaY })
@@ -109,7 +124,8 @@ test('workbench follows conversation content, pauses on scroll-up and preserves 
     reply('上翻时收到的消息')
     await until(() => evaluate(`${scroller}.innerText.includes('上翻时收到的消息')`))
     assert.equal(await top(), reading, 'manual scrolling pauses following without disabling the preference')
-    assert.deepEqual(await states(), ['true', 'true'])
+    await assertToggles('true')
+    await until(() => evaluate(`${scroller}.parentElement.innerText.includes('有新消息，回到底部')`))
     assert.equal(await saved(), true)
 
     await wheel(5000)
@@ -117,9 +133,13 @@ test('workbench follows conversation content, pauses on scroll-up and preserves 
     reply('回到底部后跟随')
     await until(() => evaluate(`${scroller}.innerText.includes('回到底部后跟随')`))
     await until(atBottom)
+    await wheel(-240)
+    await until(async () => !(await atBottom()))
+    await click('.conversation-history button[aria-label="回到底部"]')
+    await until(atBottom)
     await click(toggle)
     await until(async () => (await states())[0] === 'false')
-    assert.deepEqual(await states(), ['false', 'false'])
+    await assertToggles('false')
     assert.equal(await saved(), false)
     await evaluate(`${scroller}.scrollTop = 125`)
     reply('保持阅读位置')
@@ -143,16 +163,16 @@ test('workbench follows conversation content, pauses on scroll-up and preserves 
     })
     await click(toggle)
     await until(() => rejected.mock.callCount() > 0)
-    assert.deepEqual(await states(), ['pending', 'pending'])
+    await assertToggles('pending')
     write.resolve()
     await until(() => evaluate("document.body.innerText.includes('保存滚动偏好失败')"))
     assert.equal(rejected.mock.callCount(), 1)
     rejected.mock.restore()
-    assert.deepEqual(await states(), ['false', 'false'])
+    await assertToggles('false')
     assert.equal(await saved(), false)
     await click(toggle)
     await until(async () => (await states())[0] === 'true')
-    assert.deepEqual(await states(), ['true', 'true'])
+    await assertToggles('true')
     assert.equal(await saved(), true)
     await until(atBottom)
     await enter()

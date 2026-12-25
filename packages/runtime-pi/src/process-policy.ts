@@ -1,5 +1,6 @@
 export interface ProcessPolicy {
   entry?: URL
+  background?: boolean
   maxOldSpaceMb?: number
   heartbeatTimeoutMs?: number
   startupTimeoutMs?: number

@@ -7,12 +7,16 @@ export class EdenDatabase {
   readonly connection: DatabaseSync
   private activeTransaction = false
 
-  constructor(filename: string, origin: 'mon' | 'local') {
+  constructor(filename: string, origin: 'mon' | 'local', expectedAccount?: string) {
     if (filename !== ':memory:') mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 })
     this.connection = new DatabaseSync(filename)
     try {
       this.connection.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;')
       this.assertExistingDatabase(origin)
+      if (expectedAccount && this.connection.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='realm_meta'").get()) {
+        const bound = this.connection.prepare("SELECT value FROM realm_meta WHERE key='account_key'").get()
+        if (bound && bound.value !== expectedAccount) throw new Error('Account partition identity mismatch')
+      }
       this.connection.exec('PRAGMA journal_mode=WAL')
       migrateDatabase(this.connection)
       this.transaction(() => {

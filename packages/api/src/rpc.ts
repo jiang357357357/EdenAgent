@@ -72,14 +72,18 @@ const newParticipant = jsonValue.transform((participant, ctx) => {
 const newRoster = z.array(newParticipant).max(32).refine(actors =>
   new Set(actors.map(actor => String(actor.actorId))).size === actors.length, 'Duplicate character in session')
 
-export const sessionParticipantsSchema = sessionIdSchema.extend({ participants: newRoster })
+const groupAvatar = z.string().max(32768).regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/)
+export const sessionParticipantsSchema = sessionIdSchema.extend({ participants: newRoster,
+  title: z.string().trim().min(1).max(500).optional(), groupAvatar: groupAvatar.nullish() })
 export const messageListSchema = sessionIdSchema.extend({ before: z.string().uuid().nullish(), limit: z.number().int().min(1).max(100).default(50) })
 export const sessionCreateSchema = z.object({
+  groupAvatar: groupAvatar.optional(),
   title: z.string().max(500).default('New conversation'), participants: newRoster.default([]),
   environment: sessionEnvironmentSchema.optional(),
   projectId: z.string().uuid().optional(),
 }).strict()
 export const sessionListSchema = z.object({ limit: z.number().int().min(1).max(1000).default(100), includeClosed: z.boolean().default(false),
+  compactParticipants: z.boolean().optional(),
   offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   archived: z.boolean().optional(),
   includeBackground: z.boolean().default(false), purpose: sessionPurposeSchema.optional(), sourceChannel: sessionSourceChannelSchema.optional() }).strict()

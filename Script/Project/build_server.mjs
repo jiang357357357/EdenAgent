@@ -29,7 +29,17 @@ export async function buildServer(root = fileURLToPath(new URL('../../', import.
   )))
   // Workers are created per turn; bundle the public SDK graph to avoid resolving many separate modules again.
   await Promise.all([
-    build({ ...common, entryPoints: { main: 'Server/src/main.ts', 'shared-workspace-service': 'Server/src/shared-workspace-main.ts',
+    build({ ...common, entryPoints: {
+      'init-service-db': 'Script/Project/init_core_database.mjs',
+      'configapp-users': 'Script/Project/configapp_users.mjs',
+      'location-resource': 'Script/Project/location_resource.mjs',
+      'upgrade-service-db': 'Script/Project/upgrade_core_database.mjs',
+    }, sourcemap: false }),
+    // Bundle the main process's JS dependency graph once. Native and optional features load on demand.
+    build({ ...common, entryPoints: { main: 'Server/src/main.ts' },
+      external: ['@trycua/*', 'koffi', 'ws', 'esbuild', 'playwright-core', 'onnxruntime-node', 'onnx-proto', '@huggingface/tokenizers', 'ssh2', 'sharp'] }),
+    build({ ...common, entryPoints: { 'shared-workspace-service': 'Server/src/shared-workspace-main.ts',
+      'check-memory-model': 'Script/Project/check_memory_model.mjs',
       'workspace-search-worker': 'Server/src/modules/workspace/workspace-search-worker.ts',
       'desktop-broker': 'Server/src/modules/desktop/broker-entry.ts', 'cua-worker': 'Server/src/modules/desktop/cua-worker.ts' },
       external: ['@earendil-works/*', '@trycua/*', 'koffi', 'ajv', 'ws', 'zod', 'typebox', 'esbuild', 'playwright-core', 'onnxruntime-node', 'onnx-proto', '@huggingface/tokenizers', 'ssh2', 'sharp'] }),

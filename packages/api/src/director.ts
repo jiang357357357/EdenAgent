@@ -16,7 +16,7 @@ export const directorExecutionSchema = z.object({
 }).strict()
 export const directorPlanSchema = z.object({
   planID: z.string().uuid(), beats: z.array(directorBeatSchema).min(1),
-  source: z.enum(['model', 'fallback', 'single']), diagnostic: z.string().max(500).optional(),
+  source: z.enum(['model', 'fallback', 'single', 'autonomous']), diagnostic: z.string().max(500).optional(),
   scene: directorSceneSchema, execution: directorExecutionSchema,
 }).strict()
 export type DirectorBeat = z.infer<typeof directorBeatSchema>

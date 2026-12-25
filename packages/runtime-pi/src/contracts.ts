@@ -36,6 +36,7 @@ export interface RuntimeModel {
   apiKey?: string
   contextWindow: number
   maxTokens: number
+  reasoningLevels?: Array<'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'> | undefined
   reasoning?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   sampling?: { temperature?: number | undefined; topP?: number | undefined; presencePenalty?: number | undefined; frequencyPenalty?: number | undefined } | undefined
   /** USD per million tokens; absence means cost is unknown, never free. */

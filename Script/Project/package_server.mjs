@@ -55,6 +55,8 @@ try {
   for (const name of ['LICENSE', 'NOTICE'])
     await cp(path.join(root, 'Server/src/model-prompts', `dsh-purge.${name}`), path.join(staging, 'server', `dsh-purge.${name}`))
   await cp(runtimeProcess, path.join(staging, 'server/runtime-process.mjs'))
+  for (const tool of ['init-service-db.mjs','upgrade-service-db.mjs','check-memory-model.mjs','configapp-users.mjs','location-resource.mjs'])
+    await cp(path.join(buildDirectory,tool),path.join(staging,'server',tool))
   await cp(connectorSdk, path.join(staging, 'server/connector-sdk.mjs'))
   await cp(`${runtimeProcess}.map`, path.join(staging, 'server/runtime-process.mjs.map'))
   await cp(searchWorker, path.join(staging, 'server/workspace-search-worker.mjs'))
@@ -93,10 +95,12 @@ try {
   const sha256 = value => createHash('sha256').update(value).digest('hex')
   await writeFile(path.join(staging, 'runtime-manifest.json'), JSON.stringify({
     format: 1, platform, arch, node: process.versions.node,
-    localCapabilities: { owner: 'eden-agent-ts', language: 'typescript', mcpPort: 40072, embedding: 'onnxruntime-node',
+    localCapabilities: { owner: 'eden-agent-ts', language: 'typescript', mcpPort: 40092, embedding: 'onnxruntime-node',
       video: { engine: 'videocontext-mcp', commit: 'b1495070863fc65372c986df52f992b9e5f40c02', runtime: 'server/video-runtime' } },
     entry: 'server/main.mjs', lockSha256: sha256(lock), entrySha256: sha256(await readFile(entry)),
     runtimeProcess: 'server/runtime-process.mjs', runtimeProcessSha256: sha256(await readFile(runtimeProcess)),
+    serviceInit: 'server/init-service-db.mjs', serviceInitSha256: sha256(await readFile(path.join(staging,'server/init-service-db.mjs'))),
+    serviceUpgrade: 'server/upgrade-service-db.mjs', serviceUpgradeSha256: sha256(await readFile(path.join(staging,'server/upgrade-service-db.mjs'))),
     connectorSdk: 'server/connector-sdk.mjs', connectorSdkSha256: sha256(await readFile(connectorSdk)),
     searchWorker: 'server/workspace-search-worker.mjs', searchWorkerSha256: sha256(await readFile(searchWorker)),
     sharedHost: 'server/shared-workspace-host.mjs', sharedHostSha256: sha256(await readFile(sharedHost)),

@@ -30,6 +30,9 @@ Thumbs.db
 文档/参考/tau2-bench/
 
 # Image assets
+/.release/
+__pycache__/
+*.py[cod]
 frontend/web/public/characters/
 *.png
 *.jpg
@@ -39,6 +42,7 @@ frontend/web/public/characters/
 *.svg
 *.ico
 !docs/assets/eden-agent-runtime.png
+!docs/assets/workspace-editor.png
 !frontend/web/src/assets/
 !frontend/web/src/assets/self-awake/
 !frontend/web/src/assets/self-awake/diary-paper.png

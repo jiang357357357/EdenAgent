@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process'
+import { takeWorker } from './process-standby.ts'
 import { AsyncResource } from 'node:async_hooks'
 import type { JsonValue, RuntimeCheckpoint } from '@eden/api'
 import type { EdenRuntime, RuntimeOptions } from './contracts.ts'
@@ -10,18 +10,12 @@ import { resolveProcessPolicy, type ProcessPolicy } from './process-policy.ts'
 import { ProcessDiagnostics } from './process-diagnostics.ts'
 import { RuntimeCancellationError, RuntimeProcessError } from './process-error.ts'
 
-declare const EDEN_BUNDLED_SERVER: boolean
 export interface IsolatedRuntime extends EdenRuntime { dispose(): Promise<void>; completeText(text: string): Promise<string> }
 
 /** A failed or stalled model process cannot take the account's socket loop with it. */
 export function createIsolatedRuntime(options: RuntimeOptions, policy: ProcessPolicy = {}): IsolatedRuntime {
-  const bundled = typeof EDEN_BUNDLED_SERVER !== 'undefined' && EDEN_BUNDLED_SERVER
   const limits = resolveProcessPolicy(policy)
-  const spawnOptions = {
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'] as ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'advanced' as const, windowsHide: true,
-    execArgv: [`--max-old-space-size=${limits.maxOldSpaceMb}`, ...(bundled || policy.entry ? [] : ['--import', import.meta.resolve('tsx')])],
-  }
-  const child = fork(policy.entry ?? new URL(bundled ? './runtime-process.mjs' : './process-entry.ts', import.meta.url), [], spawnOptions)
+  const child = takeWorker(limits.maxOldSpaceMb, policy.entry, policy.background)
   const diagnostics = new ProcessDiagnostics(options.sessionId, child.pid, limits.maxOldSpaceMb, options.callbacks.diagnostic)
   diagnostics.attach(child.stdout!, child.stderr!)
   diagnostics.emit('runtime.process.started')

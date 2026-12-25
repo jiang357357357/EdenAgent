@@ -10,10 +10,11 @@ import { loadConfig } from '../../Server/src/bootstrap/config.ts'
 import { EdenAgentRpcClient } from '../../frontend/web/src/lib/rpc-client.ts'
 import { buildRuntimeWorker } from './build_server.mjs'
 
-test('fresh bundled turns deliver text through the actual frontend RPC client and retain prior context', { timeout: 60000 }, async t => {
+const turns = process.env.EDEN_LATENCY_SERIES === '1' ? 6 : 2
+test('fresh bundled turns deliver text through the actual frontend RPC client and retain prior context', { timeout: turns * 30000 }, async t => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const scratch = await mkdtemp(path.join(tmpdir(), 'eden-dialogue-latency-'))
-  const model = await recordedModel([{ text: '第一次合成回答' }, { text: '第二次合成回答' }])
+  const model = await recordedModel(Array.from({length: turns}, (_,i) => ({text:i ? '第二次合成回答' : '第一次合成回答'})))
   let host, client
   t.after(async () => {
     try { client?.close(); await host?.close(); await model.close() }
@@ -27,7 +28,7 @@ test('fresh bundled turns deliver text through the actual frontend RPC client an
       outExtension: { '.js': '.mjs' }, bundle: true, platform: 'node', target: 'node22', format: 'esm',
       define: { EDEN_BUNDLED_SERVER: 'true' },
       banner: { js: "import { createRequire as serverCreateRequire } from 'node:module'; const require = serverCreateRequire(import.meta.url);" },
-      external: ['@earendil-works/*', 'ws', 'zod', 'typebox', 'esbuild'] }),
+      external: ['@trycua/*', 'koffi', 'ws', 'esbuild', 'playwright-core', 'onnxruntime-node', 'onnx-proto', '@huggingface/tokenizers', 'ssh2', 'sharp'] }),
     buildRuntimeWorker(root, scratch),
   ])
   await symlink(path.join(root, 'node_modules'), path.join(scratch, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
@@ -50,7 +51,8 @@ test('fresh bundled turns deliver text through the actual frontend RPC client an
     if (event.eventType === 'turn.completed') { active.completedMs = ms; active.finish() }
   })
   const results = []
-  for (let index = 0; index < 2; index++) {
+  for (let index = 0; index < turns; index++) {
+    if (index && turns > 2) await new Promise(resolve => setTimeout(resolve, 1200))
     let finish
     const completed = new Promise(resolve => { finish = resolve })
     active = { started: performance.now(), finish }
@@ -65,7 +67,7 @@ test('fresh bundled turns deliver text through the actual frontend RPC client an
       firstTextMs: active.firstTextMs, completedMs: active.completedMs })
     active = undefined
   }
-  assert.equal(model.requests.length, 2)
+  assert.equal(model.requests.length, turns)
   assert.match(JSON.stringify(model.requests[1].messages), /第一次合成回答/)
   assert.notEqual(results[0].turnId, results[1].turnId)
   t.diagnostic(JSON.stringify({ fixture: 'temporary SQLite + compiled host/worker + real frontend WebSocket client + loopback model', results }))

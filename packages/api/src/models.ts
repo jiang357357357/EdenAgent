@@ -10,10 +10,12 @@ export const modelSamplingSchema = z.object({
   temperature: z.number().min(0).max(2).optional(), topP: z.number().min(0).max(1).optional(),
   presencePenalty: z.number().min(-2).max(2).optional(), frequencyPenalty: z.number().min(-2).max(2).optional(),
 }).strict()
+export const effortSchema = z.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+export const effortPreviewSchema = z.object({ levels: z.array(effortSchema), base: effortSchema })
 export const configuredModelSchema = z.object({
   provider: z.string().min(1).max(100), id: z.string().min(1).max(500), baseUrl: modelEndpointSchema,
   apiKey: z.string().min(1).optional(), contextWindow: z.number().int().positive(), maxTokens: z.number().int().positive(),
-  reasoning: z.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
+  reasoning: effortSchema.optional(), reasoningLevels: z.array(effortSchema).max(7).optional(),
   sampling: modelSamplingSchema.optional(),
   cost: z.object({ input: z.number().nonnegative().finite(), output: z.number().nonnegative().finite(),
     cacheRead: z.number().nonnegative().finite(), cacheWrite: z.number().nonnegative().finite() }).strict().optional(),

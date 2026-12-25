@@ -5,12 +5,13 @@ import type { MonCredentials } from './credentials.ts'
 export class MonServiceCredentials implements MonCredentials {
   private lease: { token: string; expiresAt: number } | undefined
   private pending: Promise<{ token: string; expiresAt: number }> | undefined
-  constructor(private readonly identity: MonServiceIdentity, private readonly lifetime: AbortSignal) {}
+  constructor(private readonly identity: MonServiceIdentity, private readonly lifetime: AbortSignal,
+    private readonly exchange: typeof acquireMonServiceLease = acquireMonServiceLease) {}
   async token(signal?: AbortSignal, rejectedToken?: string): Promise<string> {
     signal?.throwIfAborted(); this.lifetime.throwIfAborted()
     if (this.lease && this.lease.expiresAt > Date.now() + 60000 && this.lease.token !== rejectedToken) return this.lease.token
     if (!this.pending) {
-      const pending = acquireMonServiceLease(this.identity, this.lifetime).then(lease => { this.lease = lease; return lease })
+      const pending = this.exchange(this.identity, this.lifetime).then(lease => { this.lease = lease; return lease })
       this.pending = pending
       void pending.finally(() => { if (this.pending === pending) this.pending = undefined }).catch(() => {})
     }

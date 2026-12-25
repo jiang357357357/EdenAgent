@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDEN · BFCL 模型对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#122d46;font:15px/1.62 system-ui,"Microsoft YaHei";font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:24px 3%}header,section{background:white;padding:22px 26px;margin:16px 0;border-radius:16px;border:1px solid #e0e6ee}
+header{color:white;background:#112d43}header p,header small{color:#90e0d3}h1{margin:9px 0;font-size:clamp(22px,3vw,34px)}h2{font-size:19px;margin:0 0 8px}
+p{margin:8px 0;color:#52667a}label{display:inline-block;margin:6px 14px 8px 0}select{padding:6px;border-radius:6px;background:white;color:inherit;font:inherit;border:1px solid #b9cbd4}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}td,th{padding:8px 10px;border-bottom:1px solid #e6ecf1}
+td:first-child,th:first-child{text-align:left}thead{position:sticky;top:0;background:#ecf2f7;z-index:1}tr:hover{background:#f7fafc}
+.green{color:#007567}.red{color:#a94116}.strong{font-weight:700}#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#grid article{background:#f5f8fb;border-radius:12px;padding:14px}b{font-size:27px;color:#107568;display:block}#grid span{display:inline-block;margin-right:10px}
+#grid div{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:10px}
+i{display:block;border-radius:3px;font:12px/1.8 monospace;text-align:center;color:#284557;background:#d9e6ee}
+i.gain{background:#007567;color:white}i.loss{background:#ae4726;color:white}i.miss{background:#564b5d;color:white}
+#cases{max-height:520px}.tag{padding:3px 7px;color:white;background:#007567;border-radius:4px;font-size:13px}small{color:#597082}
+@media(max-width:730px){#grid{grid-template-columns:1fr}header,section{padding:15px}main{padding:10px 3%}body{font-size:14px}}
+</style>
+<main>
+<header><small>EDEN　 /　 BFCL V4　 /　 PARALLEL</small><h1 id="title"></h1><p id="wall"></p></header>
+<section><h2>同题变化</h2>
+<label id="chooser" style="display:none">对照基线 <select id="baseline"></select></label>
+<p>每个格子是一道题。数字为题号，比较方向为基线 → 本轮。</p><div id="grid"></div>
+<p><span class="tag">转对</span>　<span class="tag" style="background:#ae4726">转错</span>　<span class="tag" style="background:#564b5d">两次都错</span>　浅灰蓝表示两次都对。</p>
+<small>每题每组只跑一次。EDEN 和 DSH 只评首次模型回复，Codex 统计整个 CLI 回合。比较时请优先看同一框架前后的变化。</small></section>
+<section><h2>得分和失分原因</h2><div class="scroll" id="scores"></div><p>“少调”包含零调用。“参数或名称”仅计数量正确但严格匹配失败的题。调用是否正确由参考候选值一对一匹配判定，未执行业务动作。</p></section>
+<section><h2>整批耗时 · 秒</h2><div class="scroll" id="batches"></div><p>原批次按最后一场结束时刻计时，包含运行失败的等待。合计另加串行补跑时间，未记录批次时钟时显示“—”。分组统计仅计有效场次。</p></section>
+<section><h2>分段耗时 · 秒</h2>
+<label>统计方式 <select id="mode"><option value="mean">每题平均</option><option value="sum">50 题累计</option><option value="median">中位数</option><option value="p95">P95</option><option value="maximum">最长</option></select></label>
+<div class="scroll" id="timing"></div><p>从启动到结果包括初始化和答题。全程还包含退出等待。每题均启动独立进程，三并发下累计值会重叠。P95 用最近秩法，分位数不能相加。</p></section>
+<section><h2>Token 用量</h2><div class="scroll" id="tokens"></div><p>输入已包含缓存命中量。命中指标依据网关和客户端上报，未上报按零计。总量不等同于账单。</p></section>
+<section><h2>逐题核对</h2><label>框架 <select id="agent"><option value="all">全部</option></select></label>
+<label>变化 <select id="filter"><option value="all">全部</option><option value="gain">转对</option><option value="loss">转错</option><option value="miss">两次都错</option><option value="fail">本轮未通过</option></select></label>
+<label>顺序 <select id="sort"><option value="case">题号</option><option value="turn">本轮答题最慢优先</option><option value="input">本轮输入最多优先</option></select></label>
+<span id="count"></span><div id="cases" class="scroll"></div></section>
+<p id="note"></p>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id),agents={eden:'EDEN',dsh:'DSH',codex:'Codex CLI'}
+const models=[data.extra,data.old,data.new].filter(Boolean), model=s=>s.settings.model.split('/').at(-1),sec=x=>(x/1000).toFixed(2),num=n=>n.toLocaleString('en-US',{maximumFractionDigits:2})
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+for(const [g,label] of Object.entries(agents))$('agent').add(new Option(label,g))
+if(data.extra){
+ for(const k of ['old','extra'])$('baseline').add(new Option(model(data[k]),k))
+ $('chooser').style.display='inline-block'
+ $('baseline').onchange=()=>draw($('baseline').value==='extra'?{old:data.extra,new:data.new,changes:data.extraChanges}:data)
+}
+const lst=(a,g)=>a.filter(r=>r.b.agent===g)
+const key=({a,b})=>b.passed?(a.passed?'pass':'gain'):(a.passed?'loss':'miss')
+const names={pass:'两次都对',gain:'转对',loss:'转错',miss:'两次都错'}
+function table(id,head,body){
+ $(id).innerHTML='<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body.map(line=>'<tr>'+line.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+table('batches',['模型','原批次','补跑场数','补跑用时','合计'],models.map(s=>{
+ const retries=s.retries||[],ms=retries.reduce((n,r)=>n+r.ms,0)
+ return [escapeText(model(s)),s.wall?sec(s.wall):'—',retries.length,sec(ms),s.wall?sec(s.wall+ms):'—']
+}))
+function draw(d){
+$('grid').replaceChildren()
+const pairs=d.new.rows.map((b,i)=>({a:d.old.rows[i],b}))
+$('title').textContent=model(d.old)+'  →  '+model(d.new)
+$('wall').textContent='每轮 50 题 × 3 组　｜　'+d.new.settings.reasoning+'　｜　'+d.new.settings.workers+' 并发'+(d.new.wall?'　｜　原批次实耗 '+sec(d.new.wall)+' 秒':'')
+if(d.new.retries?.length)$('wall').textContent+='　｜　另补跑 '+d.new.retries.length+' 场，共 '+sec(d.new.retries.reduce((n,r)=>n+r.ms,0))+' 秒。仅有效场次计入下表。'
+$('note').textContent='基线 '+d.old.settings.model+'，本轮 '+d.new.settings.model+'。模型名和推理档位为请求配置，无法独立验证网关内部路由。各轮沿用同一内部评分规则，公开题库子集成绩不能直接对标官方榜单。'
+const groups=[]
+for(const [g,label] of Object.entries(agents)){
+ const a=d.old.groups[g],b=d.new.groups[g],diff=d.changes[g]
+ $('grid').innerHTML+='<article><strong>'+label+'</strong><b>'+a.percent+'% → '+b.percent+'%</b><span>转对 '+diff.gained.length+' 题</span><span>转错 '+diff.lost.length+' 题</span><div>'+lst(pairs,g).map(p=>'<i class="'+key(p)+'" title="'+names[key(p)]+'">'+p.b.case.split('_')[1]+'</i>').join('')+'</div></article>'
+ models.forEach((s,i)=>groups.push([label,escapeText(model(s)),s.groups[g]]))
+}
+table('scores',['组别','模型','通过','正确率','调用 / 预期','少调','其中零调用','多调','参数或名称'],groups.map(([l,m,g])=>[l,m,g.passed+'/50',g.percent+'%',g.calls+' / '+g.expected,g.missing,g.zero_calls,g.extra,g.wrong_arguments_or_name]))
+function times(){table('timing',['组别','模型','启动','答题','启动至结果','收尾','全程'],groups.map(([l,m,g])=>[l,m,...['startup','turn','answer','tail','total'].map(k=>sec(g[k][$('mode').value]))]))}
+times();$('mode').onchange=times
+table('tokens',['组别','模型','总输入','命中','未命中','命中率','输出','平均输入','平均输出','合计'],groups.map(([l,m,g])=>{let {n_input_tokens:i,n_cache_tokens:c,n_output_tokens:o}=g.tokens;return [l,m,num(i),num(c),num(i-c),i?(c*100/i).toFixed(2)+'%':'—',num(o),num(i/g.n),num(o/g.n),num(i+o)]}))
+function show(){
+ const k=$('sort').value,g=$('agent').value,f=$('filter').value
+ const rows=pairs.filter(p=>(g==='all'||p.b.agent===g)&&(f==='all'||key(p)===f||(f==='fail'&&!p.b.passed)))
+ if(k!=='case')rows.sort((a,b)=>b.b[k]-a.b[k])
+ $('count').textContent=rows.length+' 条'
+ table('cases',['题号','组别','变化','预期调用','基线调用','本轮调用','基线答题秒','本轮答题秒','本轮输入','本轮输出'],rows.map(p=>[escapeText(p.b.case),agents[p.b.agent],names[key(p)],p.b.expected,p.a.calls,p.b.calls,sec(p.a.turn),sec(p.b.turn),num(p.b.input),num(p.b.output)]))
+}
+show();for(const id of ['agent','filter','sort'])$(id).onchange=show
+}
+draw(data)
+</script></html>

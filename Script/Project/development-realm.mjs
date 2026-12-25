@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { workspaceAccountFile } from '../../Server/src/bootstrap/workspace-account.ts'
+import { businessOrigin, legacyBusinessConfig } from './monconfig.mjs'
 import { createServer } from 'node:net'
 import path from 'node:path'
 import { WebSocket } from 'ws'
@@ -10,10 +13,29 @@ export async function assertDevelopmentPortAvailable(port, label) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Invalid ${label} port: ${port}`)
   const probe = createServer()
   await new Promise((resolve, reject) => {
-    probe.once('error', () => reject(new Error(`${label} 端口 ${port} 已被占用或不可用；未停止现有进程，请使用已有客户端或先停止对应启动器`)))
+    probe.once('error', cause => reject(new Error(`${label} 端口 ${port} 已被占用或不可用；未停止现有进程，请使用已有客户端或先停止对应启动器`, { cause })))
     probe.listen({ host: '127.0.0.1', port, exclusive: true }, resolve)
   })
   await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()))
+}
+
+// Only the default workspace launcher may take ownership of the local business port.
+export async function developmentServiceEnv(env, dataRoot) {
+  const root = env.MON_WORKSPACE_ROOT
+  if (!root || ['EDEN_AGENT_STANDALONE', 'EDEN_AGENT_CORE_HTTP_PORT', 'EDEN_AGENT_CORE_SQLITE',
+    'EDEN_AGENT_MON_DATA_ROOT', 'MON_SERVICE_SHARED_SECRET', 'MON_SERVICE_USER_ID'].some(key => env[key] !== undefined)
+    || existsSync(path.join(dataRoot, 'mon-service.json'))) return {}
+  const source = businessOrigin(env, legacyBusinessConfig(root))
+  const url = new URL(source)
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port ||
+    !workspaceAccountFile(root, source, true)) return {}
+  try {
+    await assertDevelopmentPortAvailable(Number(url.port), '伊甸园业务服务')
+  } catch (error) {
+    if (error.cause?.code === 'EADDRINUSE') return {}
+    throw error
+  }
+  return { EDEN_AGENT_STANDALONE: '1', MON_CORE_BASE_URL: url.origin }
 }
 
 async function acceptsCapability(port, token, timeoutMs) {

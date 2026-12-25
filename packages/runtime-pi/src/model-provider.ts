@@ -27,7 +27,7 @@ export function createRuntimeModels(config: RuntimeModel, control: RequestContro
     cost: config.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: config.contextWindow, maxTokens: config.maxTokens,
     ...(isDeepSeek(config) ? { compat: { maxTokensField: 'max_tokens' },
-      thinkingLevelMap: { minimal: 'low', low: 'low', medium: 'high', high: 'high', xhigh: 'high', max: 'max' } } : {}),
+      thinkingLevelMap: { minimal: 'low', low: 'low', medium: 'high', high: 'high', xhigh: 'high', max: 'max' } } : { thinkingLevelMap: { xhigh: 'xhigh', max: 'max' } }),
     ...(['opencode-go', 'opencode_go'].includes(config.provider) ? { headers: { 'User-Agent': 'eden-agent/2.0.0-dev.0',
       'x-opencode-session': createHash('sha256').update(sessionId).digest('hex') } } : {}),
   }
@@ -50,7 +50,7 @@ export function createRuntimeModels(config: RuntimeModel, control: RequestContro
       const diagnostics: TransportDiagnostics = { causes: [], secrets: config.apiKey ? [config.apiKey] : [] }
       let admitted = false
       const source = observeTransport(diagnostics, () => start({ ...control, diagnostics, signal: () => signal, async record(snapshot) {
-        await control.record(toJson({ ...(snapshot as Record<string, JsonValue>), requestId, operationId, attempt }))
+        await control.record(toJson({ ...(snapshot as Record<string, JsonValue>), requestId, operationId, attempt, timing: "stream" }))
         admitted = true
       } }))
       return durableResponseStream(source, model, async message => {
@@ -59,7 +59,9 @@ export function createRuntimeModels(config: RuntimeModel, control: RequestContro
           endpoint: new URL(model.baseUrl).origin, durationMs: Date.now() - started,
           status: diagnostics.status ?? null, stopReason: message.stopReason, causes: diagnostics.causes })
         await control.response?.(toJson({ requestId, message, costConfigured: config.cost !== undefined }))
-      }, failed)
+      }, failed, async stage => {
+        if (admitted) await emit('model_phase', { requestId, stage })
+      })
     }, control.retry ?? defaultModelRetryPolicy, model, signal, failed, emit)
     if (!steering) return stream
     return steeredResponseStream(stream, steering, turnSignal, () => control.hasPendingSteer?.() === true,

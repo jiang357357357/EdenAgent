@@ -1,3 +1,4 @@
+import { groupRound } from './group-round.ts'
 import { z } from 'zod'
 import { inputRecoveryMethods } from './input-recovery.ts'
 import { jsonValue } from './json.ts'
@@ -18,7 +19,7 @@ export const sessionSummarySchema = z.object({
   archived: z.boolean().default(false),
   pinned: z.boolean().default(false), pinUpdatedAt: z.number().int().nonnegative().default(0),
   purpose: sessionPurposeSchema.default('user_chat'), sourceChannel: sessionSourceChannelSchema.default('app'),
-  participants: z.array(jsonValue), environment: jsonValue,
+  participants: z.array(jsonValue), environment: jsonValue, groupAvatar: z.string().optional(),
   contextTokens: z.number().int().nonnegative().nullish(), tokenBreakdown: jsonValue.optional(),
   createdAt: z.number().int(), updatedAt: z.number().int(),
 })
@@ -37,6 +38,7 @@ export const sessionRpcMethods = {
   'session.create': { params: sessionCreateSchema, result: sessionSummarySchema },
   'session.list': { params: sessionListSchema, result: z.array(sessionSummarySchema) },
   'session.read': { params: sessionIdSchema, result: sessionSummarySchema },
+  'session.group_round': { params: sessionIdSchema.extend({ number: z.number().int().positive().optional() }), result: groupRound.nullable() },
   'session.timing.read': { params: sessionIdSchema, result: replyTimerSnapshotSchema },
   'session.context': { params: sessionIdSchema, result: z.object({ requests: z.array(sessionEventSchema) }) },
   'session.rename': { params: sessionTitleSchema, result: sessionSummarySchema },

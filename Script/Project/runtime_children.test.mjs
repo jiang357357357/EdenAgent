@@ -22,7 +22,9 @@ test('health polling tolerates startup failures and accepts the matching realm',
   let calls = 0
   const port = await fixture(context, (_request, response) => {
     calls++
-    response.writeHead(calls < 3 ? 503 : 200).end(JSON.stringify({ runtimeOrigin: 'mon', serverVersion: '2.0.0-dev.0' }))
+    response.writeHead(calls < 2 ? 503 : 200).end(JSON.stringify({
+      runtimeOrigin: 'mon', serverVersion: '2.0.0-dev.0', checks: { businessApi: calls >= 3 },
+    }))
   })
   await waitForHealth(port, 'mon', child, { timeoutMs: 2000, intervalMs: 5 })
   assert.equal(calls, 3)

@@ -186,9 +186,11 @@ export { monLegacyReplaySchema, monLegacyReplayResultSchema } from './mon-sync.t
 export { connectorManifestSchema } from './connector-manifest.ts'
 export type { ConnectorManifest } from './connector-manifest.ts'
 
+export type { GroupRound } from './group-round.ts'
 export { modelContextUsage } from './model-context-usage.ts'
 export { modelParticipant, modelCharacterProfile } from './model-participant.ts'
 
+export { messageStyleSchema, type MessageStyle } from "./ui-preferences.ts"
 export { accentThemeSchema, type AccentTheme } from "./ui-preferences.ts"
 export { consumeSpeechStream, extractSpeakableText, speechChunksForTTS, speechStreamKey, textForTTS } from "./speech-text.ts"
 export type { CommittedSpeechChunk, SpeechStreamCursor, SpeechStreamUpdate } from "./speech-text.ts"

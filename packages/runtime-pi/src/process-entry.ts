@@ -61,7 +61,7 @@ const peer: ProcessPeer = new ProcessPeer(send, async (method, args): Promise<un
     case 'compact': return events.run(() => runtime!.compact(args[0] as string | undefined))
     case 'abort': textController.abort(); return runtime.abort()
     case 'completeText': return completeText({ model: configuration!.model, systemPrompt: configuration!.systemPrompt,
-      text: args[0] as string, signal: textController.signal, record: callbacks.request })
+      text: args[0] as string, signal: textController.signal, record: callbacks.request, onUsage: async usage => { await callbacks.response?.(usage) } })
     case 'waitForIdle': await runtime.waitForIdle(); return events.flush()
     case 'snapshot': return runtime.snapshot()
     case 'replaceTools': return runtime.replaceTools(descriptions(args[0] as ToolDescription[]))

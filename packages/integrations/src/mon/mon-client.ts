@@ -21,6 +21,13 @@ export class MonClient {
     return this.request('GET', endpoint, undefined, signal, undefined, projection)
   }
 
+  async characterMemory(character: number, body: JsonValue, signal: AbortSignal, assertCurrent: () => void) {
+    if (!Number.isSafeInteger(character) || character < 1) throw new Error('Invalid character ID')
+    signal.throwIfAborted()
+    assertCurrent()
+    return this.post('/api/memories/bank/' + character + '/', body, signal)
+  }
+
   async getCollection(endpoint: string, signal?: AbortSignal): Promise<JsonValue[]> {
     const items: JsonValue[] = []
     const visited = new Set<string>()
@@ -97,7 +104,7 @@ export class MonClient {
     if (url.origin !== this.base.origin || !url.pathname.startsWith(this.base.pathname) || url.username || url.password || url.hash) throw new Error('Mon API path escaped its configured base')
   }
 
-  private async request(method: string, endpoint: string, body?: JsonValue | FormData, signal?: AbortSignal, timeoutMs = 30000,
+  protected async request(method: string, endpoint: string, body?: JsonValue | FormData, signal?: AbortSignal, timeoutMs = 30000,
     projection?: 'model' | 'model-catalog'): Promise<JsonValue> {
     const url = this.endpointUrl(endpoint)
     const token = await this.credentials?.token(signal) ?? this.token

@@ -7,7 +7,13 @@ const phaseSchema = z.object({
 })
 
 export const replyTimerBreakdownSchema = z.object({
+  // Legacy clients use thinking for the aggregate model request interval.
   thinking: phaseSchema,
+  stages: z.object({
+    waiting: phaseSchema,
+    thinking: phaseSchema.optional(),
+    output: phaseSchema.optional(),
+  }).optional(),
   tools: phaseSchema,
   turnElapsedMs: z.number().int().nonnegative().safe(),
 })

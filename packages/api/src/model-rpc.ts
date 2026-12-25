@@ -1,9 +1,14 @@
-import { configuredModelSchema, modelReadSchema, modelCatalogSchema, modelSelectSchema } from './models.ts'
+import { effortSchema, configuredModelSchema, modelReadSchema, modelCatalogSchema, modelSelectSchema } from './models.ts'
 import { modelCatalogResultSchema } from './model-catalog.ts'
 import { modelStatusSchema } from './model-status.ts'
 import { modelPricingTargetSchema, modelPricingInfoSchema, modelPricingSetSchema } from './model-pricing.ts'
 import { modelContextLimitReadSchema, modelContextLimitInfoSchema, modelContextLimitSetSchema } from './model-context-limit.ts'
+const effortTarget = z.object({ sessionId: z.uuid(), actorId: z.union([z.string().min(1).max(200), z.number().int()]).nullable() }).strict()
+const effortInfo = z.object({ modelKey: z.string(), revision: z.uuid().nullable(), levels: z.array(effortSchema),
+  current: effortSchema, override: effortSchema.nullable(), defaultLevel: effortSchema, modelId: z.string() }).strict()
 export const modelRpcMethods = {
+  'model.effort.read': { params: effortTarget, result: effortInfo.nullable() },
+  'model.effort.set': { params: effortTarget.extend({ level: effortSchema.nullable(), modelKey: z.string().length(64), revision: z.uuid().nullable() }), result: effortInfo },
   'model.context.read': { params: modelContextLimitReadSchema, result: modelContextLimitInfoSchema },
   'model.context.set': { params: modelContextLimitSetSchema, result: modelContextLimitInfoSchema },
   'model.mon.children.list': { params: z.object({ sessionId: z.uuid() }).strict(), result: z.array(z.object({ key: z.string(), entityId: z.string(), revision: z.uuid(), current: z.boolean() })) },

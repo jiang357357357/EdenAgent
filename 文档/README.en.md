@@ -8,8 +8,9 @@ Design decisions, operations, extension protocols, and acceptance material
 
 </div>
 
-> [!NOTE]
-> The project README and this index are maintained in both Chinese and English. Most in-depth design documents currently remain in Chinese; the summaries below help English readers identify the relevant source material.
+[Run locally](开发与运行.md) · [Read the code](学习/顺序.md) · [Check a public release](PUBLISHING.md) · [Browse the archive](#historical-archive)
+
+Most technical guides are in Chinese. The tables below describe each guide in English.
 
 ## Getting started and publishing
 

@@ -29,8 +29,8 @@ export function resolveDevelopmentRealmRoot(root, origin, configured) {
   return current
 }
 
-export function launchNode(root, args, env) {
-  return spawn(process.execPath, args, { cwd: root, env, stdio: 'inherit', detached: process.platform !== 'win32' })
+export function launchNode(root, args, env, { ipc = false } = {}) {
+  return spawn(process.execPath, args, { cwd: root, env, stdio: ipc ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit', detached: process.platform !== 'win32' })
 }
 
 export async function stopChild(child) {
@@ -64,7 +64,7 @@ export async function waitForHealth(port, origin, child, { timeoutMs = 60000, in
       requestError = ''
       detail = `HTTP ${response.status}`
       const health = await response.json()
-      if (response.ok && health.runtimeOrigin === origin && health.serverVersion === '2.0.0-dev.0' && (!workspaceId || health.workspaceId === workspaceId)) return
+      if (response.ok && health.checks?.businessApi !== false && health.runtimeOrigin === origin && health.serverVersion === '2.0.0-dev.0' && (!workspaceId || health.workspaceId === workspaceId)) return
       detail += `; origin=${health.runtimeOrigin}, version=${health.serverVersion}`
       if (workspaceId && health.workspaceId !== workspaceId) detail += '; workspace mismatch'
     } catch (error) {
@@ -93,7 +93,11 @@ export function realmEnvironment(base, origin, token, port) {
   const env = Object.fromEntries(allowed.filter(key => base[key] !== undefined).map(key => [key, base[key]]))
   const skillRootsKey = `EDEN_AGENT_${origin.toUpperCase()}_SYSTEM_SKILL_ROOTS`
   if (base[skillRootsKey] !== undefined) env[skillRootsKey] = base[skillRootsKey]
-  if (origin === 'mon') for (const key of ['MON_SERVICE_SHARED_SECRET', 'MON_SERVICE_USER_ID', 'MON_CORE_BASE_URL', 'MONOS_SELF_AWAKE_STATE_PATH', 'MONOS_DATA_DIR']) { if (base[key] !== undefined) env[key] = base[key] }
+  if (origin === 'mon') for (const key of [
+    'EDEN_AGENT_STANDALONE', 'EDEN_AGENT_CORE_HTTP_PORT', 'EDEN_AGENT_CORE_SQLITE', 'EDEN_AGENT_CORE_MEDIA',
+    'EDEN_AGENT_CORE_ENV_FILE', 'EDEN_AGENT_DEVICE_BASE_URL', 'EDEN_MOBILE_RELAY_PROFILE', 'EDEN_AGENT_CORE_SHARED',
+    'MON_SERVICE_SHARED_SECRET', 'MON_SERVICE_USER_ID', 'MON_CORE_BASE_URL', 'MONOS_SELF_AWAKE_STATE_PATH', 'MONOS_DATA_DIR',
+  ]) { if (base[key] !== undefined) env[key] = base[key] }
   if (origin === 'local') {
     const provider = base.EDEN_AGENT_MODEL?.split('/')[0]
     const credential = provider ? `${provider.toUpperCase().replaceAll('-', '_')}_API_KEY` : undefined

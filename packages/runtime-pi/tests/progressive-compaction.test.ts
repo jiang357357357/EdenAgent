@@ -5,6 +5,44 @@ import { createRuntime, removeCheckpointMessages } from '../src/index.ts'
 import { recordedModel } from './recorded-model.ts'
 import { compactionRecording, largeHistory, progressEntries } from './compaction-history-fixture.ts'
 
+test('long history grows the actual summary budget and never reuses partial text', async () => {
+  const model = await recordedModel([{ text: 'DISCARD_TRUNCATED', truncated: true },
+    ...Array.from({length: 10}, () => ({text: 'ACCEPTED_SUMMARY'}))])
+  const checkpoint = largeHistory('long-summary', 2400), record = compactionRecording()
+  try {
+    const runtime = createRuntime({ sessionId: checkpoint.sessionId, checkpoint, systemPrompt: '',
+      model: { ...model.config, contextWindow: 200000, maxTokens: 107000 }, tools: [], callbacks: record.handlers })
+    await runtime.prompt('KEEP_THIS_INPUT')
+    const limit = (i:number) => Number(model.requests[i]!.max_tokens ?? model.requests[i]!.max_completion_tokens)
+    assert.ok(limit(0) > 1638)
+    assert.ok(limit(1) > limit(0) && limit(1) <= 16384)
+    assert.doesNotMatch(JSON.stringify(model.requests.slice(1)), /DISCARD_TRUNCATED/)
+    assert.match(JSON.stringify(model.requests.at(-1)), /KEEP_THIS_INPUT/)
+    assert.match(JSON.stringify(model.requests.at(-1)), /ACCEPTED_SUMMARY/)
+  } finally { await model.close() }
+})
+
+test('a capped model halves the batch, commits only successful prefixes and stops persistent truncation', async () => {
+  const partial = {text:'TRUNCATED',truncated:true}
+  const model = await recordedModel([partial, {text:'PREFIX_OK'}, ...Array(6).fill(partial)])
+  const checkpoint = largeHistory('split-summary', 300), record = compactionRecording()
+  try {
+    const runtime = createRuntime({ sessionId: checkpoint.sessionId, checkpoint, systemPrompt: '',
+      model: { ...model.config, contextWindow: 10000 }, tools: [], callbacks: record.handlers })
+    await runtime.prompt('INPUT').catch(() => undefined)
+    assert.ok(JSON.stringify(model.requests[1]).length < JSON.stringify(model.requests[0]).length)
+    assert.equal(model.requests.length, 7)
+    const saved = progressEntries(record.snapshot())
+    assert.equal(saved.length, 1)
+    assert.match(JSON.stringify(saved), /PREFIX_OK/)
+    assert.doesNotMatch(JSON.stringify(saved), /TRUNCATED/)
+    assert.deepEqual(record.snapshot().entries.slice(0,checkpoint.entries.length),checkpoint.entries)
+    const failure = record.events.find(e => e.kind === 'auto_compaction_failed')?.payload as Record<string,unknown>
+    assert.ok(Number(failure.processed) > 0 && Number(failure.processed) < Number(failure.total))
+    assert.match(String(failure.message), /历史摘要达到输出上限/)
+  } finally { await model.close() }
+})
+
 test('5,828 stored entries compact across more than 32 model requests without losing original entries or the new input', async () => {
   const model = await recordedModel(Array.from({ length: 128 }, () => ({ text: 'SUMMARY: retain task facts' })))
   const record = compactionRecording(), checkpoint = largeHistory('large-5828', 5828)

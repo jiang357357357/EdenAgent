@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import { gatewayModel } from '../../harbor_eval/models.mjs'
 import { randomUUID } from 'node:crypto'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -25,17 +26,22 @@ await ctx.plugin(ToolRuntime)
 await ctx.plugin(AgentRegistry)
 await ctx.plugin(AgentLoop, { agents: [] })
 const id = randomUUID()
-const options = resolveAdapterOptions({ thinking: 'disabled', maxTokens: 4096, defaultContextWindow: 131072 })
+const modelId = gatewayModel(init.examModel)
+const options = resolveAdapterOptions({ thinking: init.reasoning === 'high' ? 'enabled' : 'disabled',
+  ...(modelId ? { baseURL: 'https://ai.rwhub.net/v1', models: [{ id: modelId, contextWindow: 131072, maxTokens: 4096 }] } : {}),
+  ...(init.reasoning === 'high' ? { reasoningEffort: 'high' } : {}), maxTokens: 4096, defaultContextWindow: 131072 })
 // AgentLoop does not expose sampling options. Match the EDEN test temperature.
 class TelecomAdapter extends DeepSeekAdapter {
   async prepareCall(...args) {
     const call = await super.prepareCall(...args)
+    if (init.reasoning === 'high') return call
     return { ...call, stream: request => call.stream({ ...request, temperature: 0 }) }
   }
 }
 ctx.llm.registerAdapter(['deepseek'], new TelecomAdapter({
   options: () => options,
-  resolveAuth: async () => ({ headers: { 'x-api-key': process.env.DEEPSEEK_API_KEY } }),
+  resolveAuth: async () => ({ headers: modelId ? { authorization: 'Bearer ' + process.env.RWHUB_KEY }
+    : { 'x-api-key': process.env.DEEPSEEK_API_KEY } }),
   resolveUserId: () => id,
   prepareExtensions: async () => ({ fields: {}, accept: async () => {} }),
 }))
@@ -69,7 +75,8 @@ for (const schema of init.tools) {
     },
   })
 }
-const agent = await ctx.agentLoop.create(SessionId(id), { provider: 'deepseek', model: 'deepseek-flash' })
+const agent = await ctx.agentLoop.create(SessionId(id), { provider: 'deepseek', model: modelId ?? 'deepseek-flash' })
+if (init.handshake) send({ ready: true })
 for (;;) {
   const input = await lines.next()
   if (input.done) break

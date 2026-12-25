@@ -4,6 +4,7 @@ import type { JsonValue } from '@eden/api'
 import type { EdenRuntime, RuntimeCallbacks, RuntimeImage, RuntimeOptions, RuntimeTool } from './contracts.ts'
 import { DurableSessionStorage } from './durable-session.ts'
 import { createRuntimeModels } from './model-provider.ts'
+import { ToolScheduler } from './tool-scheduler.ts'
 import { adaptTool } from './tool-adapter.ts'
 import { modelTools } from './tool-presentation.ts'
 import { runtimeImages } from './images.ts'
@@ -61,7 +62,9 @@ export function createRuntime(options: RuntimeOptions, toolAdapter: typeof adapt
       await options.callbacks.beforeTool?.(name, callId, revision, input)
     },
   }
-  const tools = (items: RuntimeTool[]) => items.map(tool => toolAdapter<Record<string, never>>(tool, callbacks, healthy, fail, options.toolCallPrefix))
+  const scheduler = new ToolScheduler()
+  const tools = (items: RuntimeTool[]) => items.map(tool => scheduler.wrap(
+    toolAdapter<Record<string, never>>(tool, callbacks, healthy, fail, options.toolCallPrefix)))
   const provider = createRuntimeModels(options.model, {
     signal: () => controller.signal,
     hasPendingSteer: () => pendingSteers > 0,
@@ -150,7 +153,14 @@ export function createRuntime(options: RuntimeOptions, toolAdapter: typeof adapt
       if (event.type === 'message_end' && event.message.role === 'assistant' && provider.wasSteered(event.message)) {
         await callbacks.event('stream_reset', { reason: 'steer' })
       }
-      await callbacks.event(event.type, jsonSnapshot({ ...event, inputSignalId, costConfigured: options.model.cost !== undefined }))
+      const emit = async () => {
+        try { await callbacks.event(event.type, jsonSnapshot({ ...event, inputSignalId, costConfigured: options.model.cost !== undefined })) }
+        catch (error) { fail(error) }
+      }
+      // Pi announces the entire batch during validation, before the first handler runs.
+      if (event.type === 'tool_execution_start') return scheduler.deferStart(event.toolCallId, emit)
+      if (event.type === 'tool_execution_end') await scheduler.emitStart(event.toolCallId)
+      await emit()
     }
     catch (error) { fatal = error; throw error }
   })

@@ -19,6 +19,9 @@ export function retryableModelFailure(value: JsonValue): string | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value) || value.stopReason !== 'error' || typeof value.errorMessage !== 'string') return undefined
   const message = value.errorMessage.trim()
   if (!message || nonRetryable.test(message)) return undefined
+  // A gateway may label an invalid request "server_error" in its JSON body.
+  // Prefer an explicit client status over retry keywords in that body.
+  if (/^(?:HTTP(?:\/\d(?:\.\d)?)?\s+)?(?:400|401|403|404|405|413|415|422)\b/i.test(message)) return undefined
   return retryable.test(message) ? message : undefined
 }
 

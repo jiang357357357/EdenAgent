@@ -7,7 +7,8 @@ export async function completeTextIsolated(request: TextCompletionRequest): Prom
   request.signal.throwIfAborted()
   const runtime = createIsolatedRuntime({ sessionId: randomUUID(), model: request.model, systemPrompt: request.systemPrompt,
     tools: [], callbacks: { checkpoint: async () => {}, event: async () => {}, request: request.record,
-      ...(request.diagnostic ? { diagnostic: request.diagnostic } : {}) } })
+      ...(request.onUsage ? { response: request.onUsage } : {}),
+      ...(request.diagnostic ? { diagnostic: request.diagnostic } : {}) } }, { background: true })
   const abort = () => { void runtime.abort().catch(() => undefined) }
   request.signal.addEventListener('abort', abort, { once: true })
   try {

@@ -4,6 +4,12 @@ import { memoInfoSchema, memoCreateSchema, memoUpdateSchema, memoListSchema, mem
 import { jobListSchema, jobIdSchema, jobInfoSchema, jobPageSchema, jobCursorSchema } from './jobs.ts'
 import { memoPageRequestSchema, memoPageResultSchema } from './memos.ts'
 export const memoRpcMethods = {
+  'memo.read': { params: memoIdSchema, result: memoInfoSchema },
+  'memo.notification.inbox': { params: memoNotificationListSchema, result: z.object({
+    items: memoNotificationListResultSchema, unread: z.number().int().nonnegative(), through: z.number().int().nonnegative(),
+  }) },
+  'memo.notification.acknowledgeAll': { params: z.object({ through: z.number().int().positive() }).strict(),
+    result: z.object({ changed: z.number().int().nonnegative() }) },
   'memo.list': { params: memoListSchema, result: z.array(memoInfoSchema) },
   'memo.page': { params: memoPageRequestSchema, result: memoPageResultSchema },
   'memo.create': { params: memoCreateSchema, result: memoInfoSchema },

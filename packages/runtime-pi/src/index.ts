@@ -1,4 +1,6 @@
+export { startRuntimeStandby } from './process-standby.ts'
 export { createRuntime } from './harness-runtime.ts'
+export { outputLimitMessage } from './response-stream.ts'
 export { createIsolatedRuntime } from './process-runtime.ts'
 export type { IsolatedRuntime } from './process-runtime.ts'
 export type { ProcessPolicy } from './process-policy.ts'

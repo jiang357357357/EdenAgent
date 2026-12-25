@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -15,6 +16,12 @@ const dataRoot = path.resolve(process.env.EDEN_AGENT_DATA_ROOT
 const identity = workspaceIdentity.workspaceIdentity(root)
 const environment = { ...process.env, EDEN_AGENT_DATA_ROOT: dataRoot,
   ...(identity.monWorkspaceRoot ? { MON_WORKSPACE_ROOT: identity.monWorkspaceRoot } : {}) }
+if (origin === 'mon' && identity.monWorkspaceRoot && !environment.EDEN_AGENT_STANDALONE &&
+    (existsSync(path.join(identity.monWorkspaceRoot,'Data/Core/DB/SQLite/db.sqlite3')) ||
+      !existsSync(path.join(identity.monWorkspaceRoot,'Core/.monconfig'))) &&
+    !existsSync(path.join(dataRoot,'mon-service.json')) && !environment.MON_CORE_BASE_URL) {
+  environment.EDEN_AGENT_STANDALONE = '1'
+}
 if (!built) await buildServer(root)
 const child = spawn(process.execPath, ['dist/server/main.mjs'], {
   cwd: root, env: environment, stdio: 'inherit',

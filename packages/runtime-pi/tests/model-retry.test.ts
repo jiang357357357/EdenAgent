@@ -63,6 +63,17 @@ test('non-transient model errors are not retried', async () => {
   } finally { await fixture.close() }
 })
 
+test('a 400 response labelled server_error does not retry the invalid request', async () => {
+  const fixture = await recordedModel([{ status: 400, error: 'server_error' }, { text: '不得请求' }])
+  try {
+    const runtime = createRuntime({ sessionId: 'retry-invalid', systemPrompt: '', model: fixture.config, tools: [], callbacks: callbacks().handlers,
+      modelRetry: { maxRetries: 2, baseDelayMs: 1, maxDelayMs: 2 } })
+    const result = await runtime.prompt('执行') as Record<string, unknown>
+    assert.equal(result.stopReason, 'error')
+    assert.equal(fixture.requests.length, 1)
+  } finally { await fixture.close() }
+})
+
 test('transient provider status failures are retried', async () => {
   const fixture = await recordedModel([{ status: 503, error: 'service unavailable' }, { text: '恢复完成' }])
   const record = callbacks()

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import type { JsonValue, RuntimeCheckpoint } from '@eden/api'
 import type { RuntimeOptions } from '../src/index.ts'
 
-export type RecordedReply = { text: string; thinking?: string } | { tool: string; input: Record<string, unknown>; text?: string; thinking?: string } | { wait: true; tool?: string } |
+export type RecordedReply = { calls: string[] } | { text: string; thinking?: string; truncated?: boolean } | { tool: string; input: Record<string, unknown>; text?: string; thinking?: string; truncated?: boolean } | { wait: true; tool?: string } |
   { error: string; partial?: string } | { status: number; error: string }
 
 export async function recordedModel(replies: RecordedReply[]) {
@@ -43,15 +43,19 @@ export async function recordedModel(replies: RecordedReply[]) {
       if (reply.partial) chunk({ content: reply.partial })
       response.flushHeaders()
       setTimeout(() => response.destroy(new Error(reply.error)), 10)
+    } else if (reply && 'calls' in reply) {
+      chunk({ tool_calls: reply.calls.map((name, index) => ({ index, id: 'batch-' + index, type: 'function',
+        function: { name, arguments: '{}' } })) })
+      chunk({}, 'tool_calls')
     } else if (reply && 'tool' in reply) {
       if (reply.thinking) chunk({ reasoning_content: reply.thinking })
       if (reply.text) chunk({ content: reply.text })
       chunk({ tool_calls: [{ index: 0, id: `call-${requests.length}`, type: 'function', function: { name: reply.tool, arguments: JSON.stringify(reply.input) } }] })
-      chunk({}, 'tool_calls')
+      chunk({}, reply.truncated ? 'length' : 'tool_calls')
     } else {
       if (reply && 'thinking' in reply && reply.thinking) chunk({ reasoning_content: reply.thinking })
       chunk({ content: reply && 'text' in reply ? reply.text : 'No more recorded replies' })
-      chunk({}, 'stop')
+      chunk({}, reply?.truncated ? 'length' : 'stop')
     }
     if (!(reply && 'error' in reply)) response.end('data: [DONE]\n\n')
   })

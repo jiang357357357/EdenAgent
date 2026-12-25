@@ -24,7 +24,7 @@ export const memoCreateSchema = z.object({
   relatedSessionId: z.union([z.literal(''), z.uuid()]).default(''),
 }).strict()
 export const memoPatchSchema = z.object(fields).partial().strict()
-export const memoUpdateSchema = memoIdSchema.extend({ patch: memoPatchSchema })
+export const memoUpdateSchema = memoIdSchema.extend({ patch: memoPatchSchema, expectedUpdatedAt: memoIntegerSchema.optional() })
 export const memoListSchema = z.object({ limit: z.number().int().min(1).max(200).default(80), query: z.string().max(1000).nullish() }).strict()
 export const memoPageRequestSchema = memoListSchema.extend({ cursor: z.string().min(1).max(1024).regex(/^[A-Za-z0-9_-]+$/).optional() })
 export const memoInfoSchema = memoCreateSchema.extend({

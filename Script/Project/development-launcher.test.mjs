@@ -70,3 +70,33 @@ test('the real CLI reuses an external Mon host and shuts down only its temporary
   assert.equal(host.state.rpcMessages, 0)
   assert.equal(host.state.upgrades, 1)
 })
+
+test('tray restart rebuilds and relaunches the development stack once without stopping borrowed Mon', {
+  timeout: 100000, skip: process.platform === 'linux' && !process.env.DISPLAY,
+}, async context => {
+  const host = await developmentHost(workspaceIdentity.workspaceIdentity(root))
+  const localPort = await freePort(), webPort = await freePort()
+  const local = path.join(host.root, 'local')
+  const environment = Object.fromEntries(['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'HOME', 'DISPLAY', 'XAUTHORITY'].filter(key => process.env[key]).map(key => [key, process.env[key]]))
+  const child = fork(path.join(root, 'Script/Project/dev.mjs'), [], { cwd: root, execArgv: [],
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: { ...environment,
+      NODE_OPTIONS: '--require=./Script/Project/test-fixtures/restart-preload.cjs',
+      EDEN_AGENT_MON_PORT: String(host.port), EDEN_AGENT_LOCAL_PORT: String(localPort), EDEN_AGENT_WEB_PORT: String(webPort),
+      EDEN_AGENT_MON_DATA_ROOT: host.dataRoot, EDEN_AGENT_LOCAL_DATA_ROOT: local,
+    } })
+  let output = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { output += data })
+  const exited = once(child, 'exit')
+  context.after(async () => {
+    if (child.connected) child.send('shutdown')
+    await exited
+    await host.close()
+  })
+  const [code] = await exited
+  assert.equal(code, 0, output)
+  assert.equal(output.split('Built Server and bundled isolated runtime worker').length, 3, output)
+  assert.equal(output.split('TS runtime development started.').length, 3, output)
+  assert.equal(host.state.upgrades, 2)
+  assert.equal(await (await fetch(`http://127.0.0.1:${host.port}/probe`)).text(), 'alive')
+  for (const port of [localPort, webPort]) await assert.rejects(fetch(`http://127.0.0.1:${port}/`))
+})

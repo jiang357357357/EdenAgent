@@ -26,9 +26,10 @@ export function automaticCompactor(storage: DurableSessionStorage, provider: Ret
     const { history, tail } = compactionWindow(persistent)
     if (!history.length || fixed + contextSize(tail) >= budget) throw new Error('当前输入超过模型可用上下文，请缩小本次输入或附件。')
     await callbacks.event('auto_compaction_start', toJson({ tokensBefore: before }))
+    const progress = { processed: 0, total: 0 }
     try {
       const result = await progressiveCompaction(storage, history, provider, model, signal,
-        AUTOMATIC_COMPACTION_INSTRUCTION, callbacks, budget - fixed - contextSize(tail) - 256)
+        AUTOMATIC_COMPACTION_INSTRUCTION, callbacks, budget - fixed - contextSize(tail) - 256, progress)
       const { usage } = result
       const summary = retainSkillCompactionReminder(result.summary, history)
       const candidate: AgentMessage[] = [{ role: 'user', content: summary, timestamp: Date.now() }, ...tail]
@@ -39,7 +40,7 @@ export function automaticCompactor(storage: DurableSessionStorage, provider: Ret
       await callbacks.event('session_compact', toJson({ compactionEntry: await session.getEntry(id), automatic: true, tokensAfter: after }))
       return (await session.buildContext()).messages
     } catch (error) {
-      await callbacks.event('auto_compaction_failed', toJson({ message: error instanceof Error ? error.message : String(error) }))
+      await callbacks.event('auto_compaction_failed', toJson({ ...progress, message: error instanceof Error ? error.message : String(error) }))
       throw error
     }
   }

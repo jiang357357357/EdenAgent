@@ -19,6 +19,8 @@ export function adaptTool<TContext extends object | undefined = undefined>(tool:
       const invocationId = `${callPrefix}${callId}`
       const raw = z.record(z.string(), z.unknown()).parse(rawInput)
       const { tool: selected, input: resolved } = tool.resolveCall?.(raw) ?? { tool, input: raw }
+      if (tool.executionMode === 'parallel' && selected.executionMode !== 'parallel')
+        throw new Error('Tool execution mode changed; refresh before calling')
       const input = validateToolArguments({ name: selected.name, description: selected.description, parameters: Type.Unsafe(selected.parameters) },
         { type: 'toolCall', id: invocationId, name: selected.name, arguments: resolved }) as Record<string, unknown>
       healthy()

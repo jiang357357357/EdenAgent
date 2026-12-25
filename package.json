@@ -6,6 +6,9 @@
   "type": "module",
   "packageManager": "npm@10.9.7",
   "scripts": {
+    "db:offline": "node --import tsx Script/Project/database-offline.mjs",
+    "init:core-db": "node Script/Project/init_core_database.mjs",
+    "upgrade:core-db": "node Script/Project/upgrade_core_database.mjs",
     "setup:video": "node Script/Project/setup_video_context.mjs",
     "check:architecture": "node Script/Architecture/check.mjs",
     "test:architecture": "node --test Script/Architecture/rules.test.mjs Script/Test/discover_tests.test.mjs",
@@ -46,9 +49,11 @@
     "@types/node": "22.19.19",
     "@types/ssh2": "1.15.6",
     "esbuild": "0.28.1",
+    "fflate": "0.8.2",
     "husky": "9.1.7",
     "oxlint": "1.60.0",
     "prettier": "3.6.2",
+    "tar": "7.5.22",
     "tsx": "4.22.1",
     "typescript": "5.9.3"
   },
