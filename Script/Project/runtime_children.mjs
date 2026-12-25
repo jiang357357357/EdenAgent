@@ -1,3 +1,4 @@
+import { serverVersion } from '../../Server/src/version.ts'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
@@ -64,7 +65,7 @@ export async function waitForHealth(port, origin, child, { timeoutMs = 60000, in
       requestError = ''
       detail = `HTTP ${response.status}`
       const health = await response.json()
-      if (response.ok && health.checks?.businessApi !== false && health.runtimeOrigin === origin && health.serverVersion === '2.0.0-dev.0' && (!workspaceId || health.workspaceId === workspaceId)) return
+      if (response.ok && health.checks?.businessApi !== false && health.runtimeOrigin === origin && health.serverVersion === serverVersion && (!workspaceId || health.workspaceId === workspaceId)) return
       detail += `; origin=${health.runtimeOrigin}, version=${health.serverVersion}`
       if (workspaceId && health.workspaceId !== workspaceId) detail += '; workspace mismatch'
     } catch (error) {

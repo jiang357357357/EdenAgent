@@ -1,3 +1,4 @@
+import { serverVersion } from '../../../Server/src/version.ts'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -12,7 +13,7 @@ export async function developmentHost({ workspaceId = 'a'.repeat(64), origin = '
   const token = 'fixture_capability_'.padEnd(43, 'x')
   await mkdir(dataRoot)
   await writeFile(tokenFile, token)
-  const state = { health: { runtimeOrigin: origin, workspaceId, serverVersion: '2.0.0-dev.0' }, stall: false, upgrades: 0, rpcMessages: 0 }
+  const state = { health: { runtimeOrigin: origin, workspaceId, serverVersion }, stall: false, upgrades: 0, rpcMessages: 0 }
   const server = createServer((request, response) => {
     if (request.url === '/probe') { response.end('alive'); return }
     if (state.stall) return

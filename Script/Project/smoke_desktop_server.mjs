@@ -1,3 +1,4 @@
+import { serverVersion } from '../../Server/src/version.ts'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -35,7 +36,7 @@ async function ready(origin) {
     try {
       const response = await fetch(`${manager.capability(origin).baseUrl}/healthz`, { signal: AbortSignal.timeout(300) })
       const health = await response.json()
-      if (response.ok && health.runtimeOrigin === origin && health.serverVersion === '2.0.0-dev.0') return
+      if (response.ok && health.runtimeOrigin === origin && health.serverVersion === serverVersion) return
     } catch { /* The child has not yet opened its listener. */ }
     await delay(100)
   }

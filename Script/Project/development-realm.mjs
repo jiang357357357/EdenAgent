@@ -1,3 +1,4 @@
+import { serverVersion } from '../../Server/src/version.ts'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -74,7 +75,7 @@ export async function resolveDevelopmentRealm({ origin, port, dataRoot, workspac
   let health
   try { health = await response.json() }
   catch { throw new Error(`${origin} 端口 ${port} 不是可复用的 Agent 健康接口；未停止现有进程`) }
-  if (!response.ok || health.runtimeOrigin !== origin || health.serverVersion !== '2.0.0-dev.0'
+  if (!response.ok || health.runtimeOrigin !== origin || health.serverVersion !== serverVersion
     || !workspaceId || health.workspaceId !== workspaceId) {
     throw new Error(`${origin} 端口 ${port} 的服务版本、世界或工作区不匹配；未停止现有进程`)
   }

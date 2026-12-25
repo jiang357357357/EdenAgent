@@ -1,3 +1,4 @@
+import { serverVersion } from '../../Server/src/version.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -23,7 +24,7 @@ test('health polling tolerates startup failures and accepts the matching realm',
   const port = await fixture(context, (_request, response) => {
     calls++
     response.writeHead(calls < 2 ? 503 : 200).end(JSON.stringify({
-      runtimeOrigin: 'mon', serverVersion: '2.0.0-dev.0', checks: { businessApi: calls >= 3 },
+      runtimeOrigin: 'mon', serverVersion, checks: { businessApi: calls >= 3 },
     }))
   })
   await waitForHealth(port, 'mon', child, { timeoutMs: 2000, intervalMs: 5 })
@@ -75,7 +76,7 @@ test('source launcher takes over an occupied TCP port while portable startup pre
 
 test('health polling rejects a healthy service belonging to another workspace', async context => {
   const port = await fixture(context, (_request, response) => response.end(JSON.stringify({
-    runtimeOrigin: 'mon', serverVersion: '2.0.0-dev.0', workspaceId: 'a'.repeat(64),
+    runtimeOrigin: 'mon', serverVersion, workspaceId: 'a'.repeat(64),
   })))
   await assert.rejects(waitForHealth(port, 'mon', child, {
     workspaceId: 'b'.repeat(64), timeoutMs: 150, intervalMs: 5,
